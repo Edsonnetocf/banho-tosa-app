@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
+import '../data/api_client.dart';
+import '../utils/validacoes_cadastro.dart';
 import '../models/agendamento.dart';
 import '../models/cliente.dart';
 
@@ -22,6 +24,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
   bool _carregando = true;
   bool _salvando = false;
   String? _erro;
+  String? _erroHorario;
+  bool _tentouSalvar = false;
 
   int? _petSelecionado;
   String _servico = 'Banho';
@@ -40,7 +44,16 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     _petSelecionado = agendamento?.petId;
     _servico = agendamento?.servico ?? 'Banho';
 
-    _data = agendamento?.dataHora ?? DateTime.now();
+    final agora = AppScope.read(context).agoraAgendamento;
+    _data =
+        agendamento?.dataHora ??
+        DateTime(
+          agora.year,
+          agora.month,
+          agora.day,
+          agora.hour,
+          agora.minute + 1,
+        );
     _horario = TimeOfDay.fromDateTime(_data);
 
     _carregarClientes();
@@ -70,17 +83,38 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     }
   }
 
+  DateTime get _dataHora => DateTime(
+    _data.year,
+    _data.month,
+    _data.day,
+    _horario.hour,
+    _horario.minute,
+  );
+
+  void _validarHorario() {
+    _erroHorario =
+        !_editando &&
+            horarioNoPassado(_dataHora, AppScope.read(context).agoraAgendamento)
+        ? 'Escolha uma data e horário futuros.'
+        : null;
+  }
+
   // Abre o calendário para selecionar uma data.
   Future<void> _escolherData() async {
+    final hoje = DateUtils.dateOnly(AppScope.read(context).agoraAgendamento);
+    final primeiraData = _editando ? DateTime(2020) : hoje;
     final novaData = await showDatePicker(
       context: context,
-      initialDate: _data,
-      firstDate: DateTime(2020),
+      initialDate: _data.isBefore(primeiraData) ? primeiraData : _data,
+      firstDate: primeiraData,
       lastDate: DateTime(2100, 12, 31),
     );
 
     if (novaData != null && mounted) {
-      setState(() => _data = novaData);
+      setState(() {
+        _data = novaData;
+        if (_tentouSalvar) _validarHorario();
+      });
     }
   }
 
@@ -92,13 +126,21 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     );
 
     if (novoHorario != null && mounted) {
-      setState(() => _horario = novoHorario);
+      setState(() {
+        _horario = novoHorario;
+        if (_tentouSalvar) _validarHorario();
+      });
     }
   }
 
   // Cria ou atualiza um agendamento pela API.
   Future<void> _salvar() async {
     if (_petSelecionado == null || _salvando) return;
+    setState(() {
+      _tentouSalvar = true;
+      _validarHorario();
+    });
+    if (_erroHorario != null) return;
 
     setState(() => _salvando = true);
 
@@ -134,6 +176,10 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     } catch (erro) {
       if (!mounted) return;
 
+      if (erro is ApiException && erro.codigo == 'AGENDAMENTO_PASSADO') {
+        setState(() => _erroHorario = erro.message.toString());
+        return;
+      }
       final mensagem = erro is StateError
           ? erro.message
           : 'Não foi possível salvar o agendamento.';
@@ -258,6 +304,16 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                       ),
                     ],
                   ),
+                  if (_erroHorario != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        _erroHorario!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 24),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(

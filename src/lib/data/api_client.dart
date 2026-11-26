@@ -5,7 +5,8 @@ import 'package:http/http.dart' as http;
 
 class ApiException extends StateError {
   final bool indisponivel;
-  ApiException(super.message, {this.indisponivel = false});
+  final String? codigo;
+  ApiException(super.message, {this.indisponivel = false, this.codigo});
   @override
   String toString() => message.toString();
 }
@@ -20,12 +21,34 @@ class ApiClient {
   final http.Client _client;
   final String baseUrl;
   final Duration timeout;
+  final DateTime Function() _agoraLocal;
+  DateTime? _baseServidor;
+  final _tempoServidor = Stopwatch();
+  // Componentes do horário comercial; UTC é uma marca neutra, não o instante real.
+  DateTime get agoraServidor =>
+      _baseServidor?.add(_tempoServidor.elapsed) ?? _agoraLocal();
+
+  void _sincronizarRelogio(String? texto) {
+    if (texto == null ||
+        !RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}$')
+            .hasMatch(texto)) {
+      return;
+    }
+    final data = DateTime.tryParse('${texto}Z');
+    if (data == null || data.toIso8601String() != '${texto}Z') return;
+    _baseServidor = data;
+    _tempoServidor
+      ..reset()
+      ..start();
+  }
 
   ApiClient({
     http.Client? client,
     String? baseUrl,
     this.timeout = const Duration(seconds: 10),
-  }) : _client = client ?? http.Client(),
+    DateTime Function()? agora,
+  }) : _agoraLocal = agora ?? DateTime.now,
+       _client = client ?? http.Client(),
        baseUrl =
            (baseUrl ??
                    const String.fromEnvironment(
@@ -56,6 +79,7 @@ class ApiClient {
           .send(request)
           .then(http.Response.fromStream)
           .timeout(timeout);
+      _sincronizarRelogio(resposta.headers['x-servidor-agora']);
       final dados = jsonDecode(utf8.decode(resposta.bodyBytes));
       if (resposta.statusCode < 200 || resposta.statusCode >= 300) {
         throw ApiException(
@@ -63,6 +87,9 @@ class ApiClient {
               ? dados['mensagem'] as String
               : 'O servidor não concluiu a operação.',
           indisponivel: resposta.statusCode >= 500,
+          codigo: dados is Map && dados['codigo'] is String
+              ? dados['codigo'] as String
+              : null,
         );
       }
       if (dados is! Map<String, dynamic>) {

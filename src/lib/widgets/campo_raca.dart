@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/racas_repository.dart';
 import '../utils/app_log.dart';
 import '../utils/busca_racas.dart';
+import '../utils/validacoes_cadastro.dart';
 
 class CampoRaca extends StatefulWidget {
   final TextEditingController controller;
@@ -93,6 +94,7 @@ class _CampoRacaState extends State<CampoRaca> {
     controller: controller,
     focusNode: focus,
     maxLength: 120,
+    validator: validarRaca,
     scrollPadding: const EdgeInsets.only(top: 24, bottom: 280),
     decoration: const InputDecoration(
       labelText: 'Raça',

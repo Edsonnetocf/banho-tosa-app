@@ -110,6 +110,20 @@ Troque o IP pelo endereço real do computador e selecione o dispositivo indicado
 
 Para importar registros antigos, use **⋮ → Importar dados antigos**, na Agenda ou em Clientes. Consulte as condições e os limites na documentação da etapa.
 
+## Validações do cadastro e da agenda
+
+Nome do cliente exige pelo menos duas letras e aceita acentos, espaços, hífen e apóstrofo. Nome do pet exige pelo menos uma letra e permite combinações como `K9` e `R2-D2`. Raça continua opcional e livre; quando preenchida, precisa conter uma letra. Espaços repetidos e nas extremidades são corrigidos ao salvar.
+
+Telefone continua opcional, com máscara durante a digitação. Quando informado, deve ter DDD e 10 ou 11 dígitos; sequências de um único dígito, como `00000000000`, são rejeitadas. Números com código de país não são aceitos neste campo nacional.
+
+Ao coincidir telefone e nome do pet com outro cadastro, a API informa possível duplicidade. O formulário oferece **Voltar** para revisar ou **Salvar mesmo assim** para confirmar. A comparação ignora formatação do telefone, diferenças de maiúsculas, acentos e espaços repetidos. Editar o próprio pet não gera esse aviso por causa do seu registro atual. Nome de cliente igual sozinho não impede o cadastro.
+
+Os erros aparecem sob os campos ao tentar salvar, e a tela rola até o primeiro erro. As regras também são aplicadas na API. Registros existentes não são reescritos automaticamente; ao editar, dados inválidos precisam ser corrigidos antes de salvar. As validações de texto também se aplicam à importação, que é recusada por inteiro se algum dado do lote for inválido.
+
+Novos agendamentos exigem data e horário que ainda não passaram. O calendário começa no dia atual e o horário inicial é o próximo minuto. O app usa o relógio comercial informado pela API, no fuso `America/Sao_Paulo`, para manter a mesma referência mesmo se o emulador estiver em outro fuso. A API confere novamente ao receber o pedido. A edição de agendamentos antigos e a importação de horários históricos continuam permitidas.
+
+Para conferir as novas regras, reinicie a API e o app. Tente salvar nomes `1`, telefone `11111111111` e raça `123`; depois corrija os dados. Cadastre duas vezes o mesmo telefone com o mesmo nome de pet e experimente as duas opções do aviso. Na agenda, confira a rejeição de um horário que passou durante o preenchimento e a edição de um registro antigo.
+
 ## Sugestões de raça
 
 No cadastro ou edição de um cachorro ou gato, digite pelo menos duas letras no campo **Raça**. As sugestões aparecem no próprio campo, com até aproximadamente cinco itens visíveis e rolagem. A busca ignora acentos, maiúsculas e hífens: `alemao` encontra `Pastor-alemão` e `siames` encontra `Gato siamês`, conforme a espécie. Toque em um nome para preencher o campo, ou continue escrevendo livremente.

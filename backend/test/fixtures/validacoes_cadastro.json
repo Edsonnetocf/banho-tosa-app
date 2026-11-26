@@ -1,0 +1,292 @@
+[
+  {
+    "campo": "nome_cliente",
+    "valor": "Ana",
+    "valido": true,
+    "normalizado": "Ana"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "Édson Neto",
+    "valido": true,
+    "normalizado": "Édson Neto"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "D'Ávila",
+    "valido": true,
+    "normalizado": "D'Ávila"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "D’Ávila",
+    "valido": true,
+    "normalizado": "D’Ávila"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "Ana-Maria",
+    "valido": true,
+    "normalizado": "Ana-Maria"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "  Ana   Maria  ",
+    "valido": true,
+    "normalizado": "Ana Maria"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "李华",
+    "valido": true,
+    "normalizado": "李华"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "Jõao",
+    "valido": true,
+    "normalizado": "Jõao"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valido": true,
+    "normalizado": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "A",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "1",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "12",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "Ana1",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "@@@",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "Ana🙂",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "́́",
+    "valido": false
+  },
+  {
+    "campo": "nome_cliente",
+    "valor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valido": false
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "X",
+    "valido": true,
+    "normalizado": "X"
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "K9",
+    "valido": true,
+    "normalizado": "K9"
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "R2-D2",
+    "valido": true,
+    "normalizado": "R2-D2"
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "  Sr.   Bigodes  ",
+    "valido": true,
+    "normalizado": "Sr. Bigodes"
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "🐈 Luna",
+    "valido": true,
+    "normalizado": "🐈 Luna"
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "",
+    "valido": false
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "1",
+    "valido": false
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "123",
+    "valido": false
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "---",
+    "valido": false
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "🐈",
+    "valido": false
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "Rex\u0000",
+    "valido": false
+  },
+  {
+    "campo": "nome_pet",
+    "valor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valido": false
+  },
+  {
+    "campo": "raca",
+    "valor": "",
+    "valido": true,
+    "normalizado": ""
+  },
+  {
+    "campo": "raca",
+    "valor": "  ",
+    "valido": true,
+    "normalizado": ""
+  },
+  {
+    "campo": "raca",
+    "valor": "SRD",
+    "valido": true,
+    "normalizado": "SRD"
+  },
+  {
+    "campo": "raca",
+    "valor": "Siberiano (gato)",
+    "valido": true,
+    "normalizado": "Siberiano (gato)"
+  },
+  {
+    "campo": "raca",
+    "valor": "  Cão   d'água português  ",
+    "valido": true,
+    "normalizado": "Cão d'água português"
+  },
+  {
+    "campo": "raca",
+    "valor": "123",
+    "valido": false
+  },
+  {
+    "campo": "raca",
+    "valor": "@@@",
+    "valido": false
+  },
+  {
+    "campo": "raca",
+    "valor": "🐈",
+    "valido": false
+  },
+  {
+    "campo": "raca",
+    "valor": "Persa\u0000",
+    "valido": false
+  },
+  {
+    "campo": "raca",
+    "valor": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valido": false
+  },
+  {
+    "campo": "telefone",
+    "valor": "",
+    "valido": true,
+    "normalizado": ""
+  },
+  {
+    "campo": "telefone",
+    "valor": "  ",
+    "valido": true,
+    "normalizado": ""
+  },
+  {
+    "campo": "telefone",
+    "valor": "6233331234",
+    "valido": true,
+    "normalizado": "(62) 3333-1234"
+  },
+  {
+    "campo": "telefone",
+    "valor": "62999991234",
+    "valido": true,
+    "normalizado": "(62) 99999-1234"
+  },
+  {
+    "campo": "telefone",
+    "valor": "(62) 99999-1234",
+    "valido": true,
+    "normalizado": "(62) 99999-1234"
+  },
+  {
+    "campo": "telefone",
+    "valor": "  (62)   3333-1234  ",
+    "valido": true,
+    "normalizado": "(62) 3333-1234"
+  },
+  {
+    "campo": "telefone",
+    "valor": "123",
+    "valido": false
+  },
+  {
+    "campo": "telefone",
+    "valor": "0000000000",
+    "valido": false
+  },
+  {
+    "campo": "telefone",
+    "valor": "11111111111",
+    "valido": false
+  },
+  {
+    "campo": "telefone",
+    "valor": "+55 (62) 99999-1234",
+    "valido": false
+  },
+  {
+    "campo": "telefone",
+    "valor": "abc",
+    "valido": false
+  },
+  {
+    "campo": "telefone",
+    "valor": "62999991234abc",
+    "valido": false
+  },
+  {
+    "campo": "telefone",
+    "valor": "()+--",
+    "valido": false
+  }
+]

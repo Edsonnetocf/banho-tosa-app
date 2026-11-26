@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { describe, test, beforeEach, afterEach } from 'node:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { criarApp } from '../src/app.js';
 import { abrirBanco } from '../src/database.js';
 
 describe('API HTTP com SQLite', { concurrency: false }, () => {
-  let db, servidor, url;
+  let db, servidor, url, agoraServidor;
   beforeEach(async () => {
     db = abrirBanco(':memory:');
-    servidor = criarApp(db).listen(0, '127.0.0.1');
+    agoraServidor = new Date('2026-11-26T15:00:30.000Z');
+    servidor = criarApp(db, { agora: () => agoraServidor }).listen(0, '127.0.0.1');
     await once(servidor, 'listening');
     url = `http://127.0.0.1:${servidor.address().port}/api`;
   });
@@ -41,6 +42,83 @@ describe('API HTTP com SQLite', { concurrency: false }, () => {
     agendamentos: [{ id: 1, ...horario(1) }],
   });
 
+
+  const campos = JSON.parse(readFileSync(new URL('./fixtures/validacoes_cadastro.json', import.meta.url), 'utf8'));
+  for (const [i, campo] of campos.entries()) {
+    test(`validação ${i}: ${campo.campo} ${JSON.stringify(campo.valor)} válido=${campo.valido}`, async () => {
+      const dados = cadastro();
+      if (campo.campo === 'nome_cliente') dados.nome = campo.valor;
+      else if (campo.campo === 'nome_pet') dados.pet.nome = campo.valor;
+      else if (campo.campo === 'raca') dados.pet.raca = campo.valor;
+      else dados.telefone = campo.valor;
+      const r = await req('POST', '/clientes', dados);
+      assert.equal(r.status, campo.valido ? 201 : 400);
+      if (campo.valido) {
+        const c = r.body.clientes[0];
+        const salvo = { nome_cliente: c.nome, telefone: c.telefone,
+          nome_pet: c.pets[0].nome, raca: c.pets[0].raca };
+        assert.equal(salvo[campo.campo], campo.normalizado);
+      } else assert.deepEqual((await req('GET', '/clientes')).body, []);
+    });
+  }
+
+  test('possível duplicado não grava e só permite salvar após confirmação explícita', async () => {
+    const dados = cadastro('Ana'); dados.telefone = '(62) 99999-1234'; dados.pet.nome = 'Café';
+    assert.equal((await req('POST', '/clientes', dados)).status, 201);
+    const outro = cadastro('Maria'); outro.telefone = '62999991234'; outro.pet.nome = '  cafe  ';
+    const aviso = await req('POST', '/clientes', outro);
+    assert.equal(aviso.status, 409); assert.equal(aviso.body.codigo, 'CADASTRO_DUPLICADO');
+    assert.equal((await req('GET', '/clientes')).body.length, 1);
+    const confirmou = await req('POST', '/clientes', { ...outro, confirmar_duplicado: true });
+    assert.equal(confirmou.status, 201);
+    assert.equal(confirmou.body.clientes.length, 2);
+  });
+  test('editar o próprio pet não acusa duplicidade; alterar outro exige confirmação e é atômico', async () => {
+    const a = cadastro('Ana'); a.telefone = '62999991234';
+    const criado = await req('POST', '/clientes', a);
+    const c = criado.body.clientes[0];
+    a.pet.id = c.pets[0].id;
+    assert.equal((await req('PUT', `/clientes/${c.id}`, a)).status, 200);
+    const b = cadastro('Beto'); b.telefone = a.telefone; b.pet.nome = 'Luna';
+    const novo = await req('POST', '/clientes', b);
+    const cb = novo.body.clientes.find(item => item.nome === 'Beto');
+    b.pet.id = cb.pets[0].id; b.pet.nome = 'rex'; b.nome = 'Alterado';
+    const aviso = await req('PUT', `/clientes/${cb.id}`, b);
+    assert.equal(aviso.status, 409);
+    assert.equal((await req('GET', `/clientes/${cb.id}`)).body.nome, 'Beto');
+    assert.equal((await req('GET', `/clientes/${cb.id}`)).body.pets[0].nome, 'Luna');
+  });
+  test('homônimos, telefone vazio e pets diferentes não geram bloqueio de duplicidade', async () => {
+    assert.equal((await req('POST', '/clientes', cadastro('Ana'))).status, 201);
+    assert.equal((await req('POST', '/clientes', cadastro('Ana'))).status, 201);
+    const a = cadastro('Ana'); a.telefone = '62999991234';
+    assert.equal((await req('POST', '/clientes', a)).status, 201);
+    a.pet.nome = 'Luna';
+    assert.equal((await req('POST', '/clientes', a)).status, 201);
+  });
+  test('confirmação de duplicidade aceita somente booleano', async () => {
+    for (const confirmar_duplicado of [1, 'true', null]) {
+      assert.equal((await req('POST', '/clientes', { ...cadastro(), confirmar_duplicado })).status, 400);
+    }
+  });
+  test('relógio comercial no cabeçalho e criação bloqueada no minuto já passado', async () => {
+    const r = await fetch(url + '/estado'); await r.json();
+    assert.equal(r.headers.get('x-servidor-agora'), '2026-11-26T12:00:30.000');
+    const c = await cliente();
+    const passado = await req('POST', '/agendamentos', horario(c.pets[0].id, '2026-11-26T12:00'));
+    assert.equal(passado.status, 400); assert.equal(passado.body.codigo, 'AGENDAMENTO_PASSADO');
+    assert.equal((await req('GET', '/agendamentos')).body.length, 0);
+    assert.equal((await req('POST', '/agendamentos', horario(c.pets[0].id, '2026-11-26T12:01'))).status, 201);
+  });
+  test('edição e importação preservam agendamentos históricos', async () => {
+    const c = await cliente();
+    const criado = await req('POST', '/agendamentos', horario(c.pets[0].id));
+    const caminho = criado.location.replace('/api', '');
+    assert.equal((await req('PUT', caminho, horario(c.pets[0].id, '2020-05-20T09:00'))).status, 200);
+    const dados = lote(); dados.agendamentos[0].data_hora = '2020-05-21T09:00';
+    assert.equal((await req('POST', '/importacoes', dados)).status, 201);
+    assert.equal((await req('GET', '/agendamentos')).body.length, 2);
+  });
   test('health e estado vazio', async () => {
     assert.equal((await req('GET', '/health')).body.status, 'ok');
     assert.deepEqual((await req('GET', '/estado')).body, { clientes: [], agendamentos: [] });
@@ -67,10 +145,10 @@ describe('API HTTP com SQLite', { concurrency: false }, () => {
     assert.deepEqual((await req('GET', '/clientes')).body, []);
   });
   test('não altera pet de outro cliente nem salva parte da edição', async () => {
-    const a = await cliente('A'), b = await cliente('B');
+    const a = await cliente('Ana'), b = await cliente('Beto');
     const editar = cadastro('Indevido'); editar.pet.id = b.pets[0].id;
     assert.equal((await req('PUT', `/clientes/${a.id}`, editar)).status, 400);
-    assert.equal((await req('GET', `/clientes/${a.id}`)).body.nome, 'A');
+    assert.equal((await req('GET', `/clientes/${a.id}`)).body.nome, 'Ana');
   });
   test('falha no banco reverte cliente e pet juntos', async t => {
     db.exec(`CREATE TRIGGER falha BEFORE INSERT ON pets BEGIN SELECT RAISE(ABORT, 'teste'); END;`);
@@ -91,7 +169,7 @@ describe('API HTTP com SQLite', { concurrency: false }, () => {
     assert.equal((await req('GET', `/agendamentos/${id}`)).status, 404);
   });
   test('conflito entre pets diferentes e normalização de minutos', async () => {
-    const a = await cliente('A'), b = await cliente('B');
+    const a = await cliente('Ana'), b = await cliente('Beto');
     assert.equal((await req('POST', '/agendamentos', horario(a.pets[0].id))).status, 201);
     assert.equal((await req('POST', '/agendamentos', horario(b.pets[0].id, '2030-05-20T09:00'))).status, 409);
     const segundo = await req('POST', '/agendamentos', horario(b.pets[0].id, '2030-05-20T10:00'));

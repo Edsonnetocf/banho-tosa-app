@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../utils/app_log.dart';
+import '../utils/validacoes_cadastro.dart';
 import '../models/cliente.dart';
 import '../models/pet.dart';
 import '../models/agendamento.dart';
@@ -37,6 +38,7 @@ class AppRepository extends ChangeNotifier {
   DateTime? atualizadoEm;
   Future<void>? _inicializacao;
 
+  DateTime get agoraAgendamento => api.agoraServidor;
   bool get podeGravar => possuiDados && !offline && !ocupado;
   Future<void> iniciar() => _inicializacao ??= atualizar();
 
@@ -191,11 +193,25 @@ class AppRepository extends ChangeNotifier {
     required String especie,
     required String raca,
     required String porte,
+    bool confirmarDuplicado = false,
   }) async {
+    nomeCliente = limparEspacos(nomeCliente);
+    nomePet = limparEspacos(nomePet);
+    raca = limparEspacos(raca);
+    telefone = limparEspacos(telefone);
+    final invalidos = [
+      validarNomeCliente(nomeCliente),
+      validarNomePet(nomePet),
+      validarRaca(raca),
+      validarTelefone(telefone),
+    ].whereType<String>();
+    if (invalidos.isNotEmpty) throw ApiException(invalidos.first);
+    telefone = formatarTelefone(telefone);
     final resposta = await _gravarResposta(
       clienteId == null ? 'POST' : 'PUT',
       clienteId == null ? '/clientes' : '/clientes/$clienteId',
       {
+        if (confirmarDuplicado) 'confirmar_duplicado': true,
         'nome': nomeCliente,
         'telefone': telefone,
         'pet': {
@@ -261,6 +277,13 @@ class AppRepository extends ChangeNotifier {
       dataHora.hour,
       dataHora.minute,
     );
+    if (id == null && horarioNoPassado(minuto, agoraAgendamento)) {
+      AppLog.aviso('AGENDA', 'Novo agendamento não enviado: horário passado.');
+      throw ApiException(
+        'Escolha uma data e horário futuros.',
+        codigo: 'AGENDAMENTO_PASSADO',
+      );
+    }
     await _gravar(
       id == null ? 'POST' : 'PUT',
       id == null ? '/agendamentos' : '/agendamentos/$id',

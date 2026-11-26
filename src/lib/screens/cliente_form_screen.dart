@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
+import '../data/api_client.dart';
+import '../utils/validacoes_cadastro.dart';
+import '../utils/telefone_input_formatter.dart';
 import '../models/cliente.dart';
 import '../models/pet.dart';
 import '../data/fotos_pet_store.dart';
@@ -29,12 +32,18 @@ class ClienteFormScreen extends StatefulWidget {
 
 class _ClienteFormScreenState extends State<ClienteFormScreen> {
   bool _salvando = false;
+  bool _tentouSalvar = false;
+  bool _confirmandoDuplicado = false;
   bool _escolhendoFoto = false;
   bool _fotoAlterada = false;
   String? _fotoRascunho;
   Pet? get _pet => widget.pet ?? widget.cliente?.pets.firstOrNull;
 
   final _formKey = GlobalKey<FormState>();
+  final _grupoNomeCliente = GlobalKey();
+  final _grupoTelefone = GlobalKey();
+  final _grupoNomePet = GlobalKey();
+  final _grupoRaca = GlobalKey();
   final _nomeClienteController = TextEditingController();
   final _telefoneController = TextEditingController();
   final _nomePetController = TextEditingController();
@@ -53,7 +62,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
 
     if (cliente != null) {
       _nomeClienteController.text = cliente.nome;
-      _telefoneController.text = cliente.telefone;
+      _telefoneController.text = validarTelefone(cliente.telefone) == null
+          ? formatarTelefone(cliente.telefone)
+          : cliente.telefone;
 
       final pet = _pet;
       if (pet != null) {
@@ -103,9 +114,39 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   }
 
   Future<void> _salvar() async {
-    if (!_formKey.currentState!.validate() || _salvando || _escolhendoFoto) {
+    if (_salvando || _escolhendoFoto) return;
+    for (final campo in [
+      _nomeClienteController,
+      _nomePetController,
+      _racaController,
+      _telefoneController,
+    ]) {
+      campo.text = limparEspacos(campo.text);
+    }
+    setState(() => _tentouSalvar = true);
+    if (!_formKey.currentState!.validate()) {
+      FocusScope.of(context).unfocus();
+      final campos = [
+        (_grupoNomeCliente, validarNomeCliente(_nomeClienteController.text)),
+        (_grupoTelefone, validarTelefone(_telefoneController.text)),
+        (_grupoNomePet, validarNomePet(_nomePetController.text)),
+        (_grupoRaca, validarRaca(_racaController.text)),
+      ];
+      final primeiro = campos.where((c) => c.$2 != null).firstOrNull;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final alvo = primeiro?.$1.currentContext;
+      if (alvo != null && alvo.mounted) {
+        await Scrollable.ensureVisible(
+          alvo,
+          alignment: 0.15,
+          duration: const Duration(milliseconds: 250),
+        );
+      }
       return;
     }
+    _telefoneController.text = formatarTelefone(_telefoneController.text);
+    FocusScope.of(context).unfocus();
 
     setState(() => _salvando = true);
 
@@ -113,7 +154,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       final cliente = widget.cliente;
 
       final repo = AppScope.read(context);
-      final petIdSalvo = await repo.salvarClienteComPet(
+      Future<int?> enviar(bool confirmado) => repo.salvarClienteComPet(
         clienteId: cliente?.id,
         petId: _pet?.id,
         nomeCliente: _nomeClienteController.text.trim(),
@@ -122,7 +163,40 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
         especie: _especie,
         raca: _racaController.text.trim(),
         porte: _porte,
+        confirmarDuplicado: confirmado,
       );
+      int? petIdSalvo;
+      try {
+        petIdSalvo = await enviar(false);
+      } on ApiException catch (erro) {
+        if (erro.codigo != 'CADASTRO_DUPLICADO') rethrow;
+        if (!mounted) return;
+        setState(() => _confirmandoDuplicado = true);
+        final confirmou = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialog) => AlertDialog(
+            title: const Text('Possível cadastro duplicado'),
+            content: const Text(
+              'Já existe um cadastro com este telefone e um pet com o mesmo nome. Deseja salvar mesmo assim?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Voltar'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Salvar mesmo assim'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        setState(() => _confirmandoDuplicado = false);
+        if (confirmou != true) return;
+        petIdSalvo = await enviar(true);
+      }
 
       String? avisoFoto;
       if (_fotoAlterada) {
@@ -168,7 +242,10 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       );
     } finally {
       if (mounted) {
-        setState(() => _salvando = false);
+        setState(() {
+          _salvando = false;
+          _confirmandoDuplicado = false;
+        });
       }
     }
   }
@@ -187,177 +264,187 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
             _editando ? 'Editar Cliente e Pet' : 'Novo Cliente e Pet',
           ),
         ),
-        body: Form(
-          key: _formKey,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              const Text(
-                'Dados do Cliente',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _nomeClienteController,
-                maxLength: 120,
-                decoration: const InputDecoration(
-                  labelText: 'Nome do cliente',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (valor) {
-                  if (valor == null || valor.trim().isEmpty) {
-                    return 'Informe o nome do cliente';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _telefoneController,
-                maxLength: 25,
-                validator: (valor) {
-                  final telefone = valor?.trim() ?? '';
-                  if (telefone.isEmpty) return null;
-                  if (!RegExp(r'^[\d\s()+-]+$').hasMatch(telefone) ||
-                      !RegExp(r'^\d{10,11}$')
-                          .hasMatch(telefone.replaceAll(RegExp(r'\D'), ''))) {
-                    return 'Informe DDD e número com 10 ou 11 dígitos';
-                  }
-                  return null;
-                },
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Telefone',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const Divider(height: 32),
-              const Text(
-                'Dados do Pet',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 8),
-              Row(
+        body: AbsorbPointer(
+          absorbing: _salvando,
+          child: Form(
+            key: _formKey,
+            autovalidateMode: _tentouSalvar
+                ? AutovalidateMode.onUserInteraction
+                : AutovalidateMode.disabled,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FotoPet(caminho: caminhoFoto, tamanho: 80),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextButton.icon(
-                      onPressed: _salvando || _escolhendoFoto
-                          ? null
-                          : _escolherFoto,
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: Text(
-                        caminhoFoto == null ? 'Adicionar foto' : 'Trocar foto',
+                  const Text(
+                    'Dados do Cliente',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  KeyedSubtree(
+                    key: _grupoNomeCliente,
+                    child: TextFormField(
+                      key: const ValueKey('nome_cliente'),
+                      controller: _nomeClienteController,
+                      maxLength: 120,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome do cliente',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: validarNomeCliente,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  KeyedSubtree(
+                    key: _grupoTelefone,
+                    child: TextFormField(
+                      key: const ValueKey('telefone'),
+                      controller: _telefoneController,
+                      maxLength: 25,
+                      validator: validarTelefone,
+                      inputFormatters: [TelefoneInputFormatter()],
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Telefone',
+                        border: OutlineInputBorder(),
                       ),
                     ),
                   ),
-                  if (caminhoFoto != null)
-                    IconButton(
-                      tooltip: 'Remover foto',
-                      onPressed: _salvando || _escolhendoFoto
-                          ? null
-                          : () {
-                              setState(() {
-                                _fotoRascunho = null;
-                                _fotoAlterada = true;
-                              });
-                            },
-                      icon: const Icon(Icons.close),
+                  const Divider(height: 32),
+                  const Text(
+                    'Dados do Pet',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      FotoPet(caminho: caminhoFoto, tamanho: 80),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextButton.icon(
+                          onPressed: _salvando || _escolhendoFoto
+                              ? null
+                              : _escolherFoto,
+                          icon: const Icon(Icons.photo_library_outlined),
+                          label: Text(
+                            caminhoFoto == null
+                                ? 'Adicionar foto'
+                                : 'Trocar foto',
+                          ),
+                        ),
+                      ),
+                      if (caminhoFoto != null)
+                        IconButton(
+                          tooltip: 'Remover foto',
+                          onPressed: _salvando || _escolhendoFoto
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _fotoRascunho = null;
+                                    _fotoAlterada = true;
+                                  });
+                                },
+                          icon: const Icon(Icons.close),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  KeyedSubtree(
+                    key: _grupoNomePet,
+                    child: TextFormField(
+                      key: const ValueKey('nome_pet'),
+                      controller: _nomePetController,
+                      maxLength: 120,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome do pet',
+                        border: OutlineInputBorder(),
+                      ),
+                      validator: validarNomePet,
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _especie,
+                    decoration: const InputDecoration(
+                      labelText: 'Espécie',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: ['Cachorro', 'Gato', 'Outro']
+                        .map(
+                          (especie) => DropdownMenuItem(
+                            value: especie,
+                            child: Text(especie),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (valor) {
+                      if (valor != null) {
+                        setState(() => _especie = valor);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  KeyedSubtree(
+                    key: _grupoRaca,
+                    child: CampoRaca(
+                      // Uma troca de espécie encerra a lista e a espera anteriores,
+                      // mantendo o texto do mesmo controller.
+                      key: ValueKey(_especie),
+                      controller: _racaController,
+                      repository: _especie == 'Gato'
+                          ? widget.racasGatosRepository ??
+                                RacasRepository.instanciaGatos
+                          : widget.racasRepository ?? RacasRepository.instancia,
+                      sugerir: _especie == 'Cachorro' || _especie == 'Gato',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _porte,
+                    decoration: const InputDecoration(
+                      labelText: 'Porte',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: ['Pequeno', 'Médio', 'Grande']
+                        .map(
+                          (porte) => DropdownMenuItem(
+                            value: porte,
+                            child: Text(porte),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (valor) {
+                      if (valor != null) {
+                        setState(() => _porte = valor);
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: const Color(0xFF0B6374),
+                    ),
+                    onPressed: _salvando || _escolhendoFoto || !repo.podeGravar
+                        ? null
+                        : _salvar,
+                    child: _salvando && !_confirmandoDuplicado
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(
+                            _editando ? 'Salvar Alterações' : 'Salvar',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _nomePetController,
-                maxLength: 120,
-                decoration: const InputDecoration(
-                  labelText: 'Nome do pet',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (valor) {
-                  if (valor == null || valor.trim().isEmpty) {
-                    return 'Informe o nome do pet';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _especie,
-                decoration: const InputDecoration(
-                  labelText: 'Espécie',
-                  border: OutlineInputBorder(),
-                ),
-                items: ['Cachorro', 'Gato', 'Outro']
-                    .map(
-                      (especie) => DropdownMenuItem(
-                        value: especie,
-                        child: Text(especie),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (valor) {
-                  if (valor != null) {
-                    setState(() => _especie = valor);
-                  }
-                },
-              ),
-              const SizedBox(height: 12),
-              CampoRaca(
-                // Uma troca de espécie encerra a lista e a espera anteriores,
-                // mantendo o texto do mesmo controller.
-                key: ValueKey(_especie),
-                controller: _racaController,
-                repository: _especie == 'Gato'
-                    ? widget.racasGatosRepository ??
-                          RacasRepository.instanciaGatos
-                    : widget.racasRepository ?? RacasRepository.instancia,
-                sugerir: _especie == 'Cachorro' || _especie == 'Gato',
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _porte,
-                decoration: const InputDecoration(
-                  labelText: 'Porte',
-                  border: OutlineInputBorder(),
-                ),
-                items: ['Pequeno', 'Médio', 'Grande']
-                    .map(
-                      (porte) =>
-                          DropdownMenuItem(value: porte, child: Text(porte)),
-                    )
-                    .toList(),
-                onChanged: (valor) {
-                  if (valor != null) {
-                    setState(() => _porte = valor);
-                  }
-                },
-              ),
-              const SizedBox(height: 24),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  backgroundColor: const Color(0xFF0B6374),
-                ),
-                onPressed: _salvando || _escolhendoFoto || !repo.podeGravar
-                    ? null
-                    : _salvar,
-                child: _salvando
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Text(
-                        _editando ? 'Salvar Alterações' : 'Salvar',
-                        style: const TextStyle(color: Colors.white),
-                      ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -1,5 +1,7 @@
 import { registrarImportacao } from "./importacao.js";
 import express from "express";
+import { limparEspacos, erroNomeCliente, erroNomePet, erroTelefone, erroRaca,
+  formatarTelefone, chaveNome, horarioComercial } from "./validacoes.js";
 
 import {
   executarTransacao,
@@ -9,9 +11,10 @@ import {
 
 // Erros HTTP da aplicação.
 class ErroHttp extends Error {
-  constructor(status, mensagem) {
+  constructor(status, mensagem, codigo) {
     super(mensagem);
     this.status = status;
+    this.codigo = codigo;
   }
 }
 
@@ -41,7 +44,7 @@ function validarTexto(
     throw new ErroHttp(400, `${campo}: informe um texto.`);
   }
 
-  const texto = valor.trim();
+  const texto = limparEspacos(valor);
 
   if (!opcional && texto.length === 0) {
     throw new ErroHttp(
@@ -87,28 +90,46 @@ function validarCliente(corpo) {
   const dados = validarObjeto(corpo, "Cliente");
   const nome = validarTexto(dados.nome, "Nome do cliente");
   const telefone = validarTexto(dados.telefone, "Telefone", true, 25);
-  if (telefone !== "" && (
-    !/^[\d\s()+-]+$/.test(telefone) ||
-    !/^\d{10,11}$/.test(telefone.replace(/\D/g, ""))
-  )) {
-    throw new ErroHttp(400, "Telefone: informe DDD e número com 10 ou 11 dígitos, ou deixe vazio.");
-  }
-  return { nome, telefone };
+  const erroNome = erroNomeCliente(nome);
+  if (erroNome) throw new ErroHttp(400, `Nome do cliente: ${erroNome}`);
+  const erroFone = erroTelefone(telefone);
+  if (erroFone) throw new ErroHttp(400, `Telefone: ${erroFone}`);
+  return { nome, telefone: formatarTelefone(telefone) };
 }
 
 function validarPet(corpo) {
   const pet = validarObjeto(corpo, "Pet");
+  const nome = validarTexto(pet.nome, "Nome do pet");
+  const raca = validarTexto(pet.raca, "Raça", true);
+  const erroNome = erroNomePet(nome), erroDaRaca = erroRaca(raca);
+  if (erroNome) throw new ErroHttp(400, erroNome);
+  if (erroDaRaca) throw new ErroHttp(400, erroDaRaca);
   return {
-    nome: validarTexto(pet.nome, "Nome do pet"),
+    nome,
     especie: validarOpcao(pet.especie, "Espécie", ["Cachorro", "Gato", "Outro"]),
-    raca: validarTexto(pet.raca, "Raça", true),
+    raca,
     porte: validarOpcao(pet.porte, "Porte", ["Pequeno", "Médio", "Grande"]),
   };
 }
 
 function validarCadastro(corpo) {
   const dados = validarObjeto(corpo, "Cadastro");
-  return { ...validarCliente(dados), pet: validarPet(dados.pet) };
+  if (dados.confirmar_duplicado !== undefined && typeof dados.confirmar_duplicado !== 'boolean') {
+    throw new ErroHttp(400, 'Confirmação de duplicidade inválida.');
+  }
+  return { ...validarCliente(dados), pet: validarPet(dados.pet),
+    confirmar_duplicado: dados.confirmar_duplicado === true };
+}
+
+function avisarDuplicado(db, dados, petIdAtual = null) {
+  if (!dados.telefone || dados.confirmar_duplicado) return;
+  const telefone = dados.telefone.replace(/\D/g, '');
+  const nome = chaveNome(dados.pet.nome);
+  const possivel = db.prepare(`SELECT c.telefone, p.nome FROM pets p
+    INNER JOIN clientes c ON c.id = p.cliente_id WHERE p.id != ?`).all(petIdAtual ?? -1)
+    .some(p => p.telefone.replace(/\D/g, '') === telefone && chaveNome(p.nome) === nome);
+  if (possivel) throw new ErroHttp(409,
+    'Já existe um cadastro com este telefone e um pet com o mesmo nome.', 'CADASTRO_DUPLICADO');
 }
 
 // Valida os dados do agendamento.
@@ -244,7 +265,7 @@ function gravarAgendamento(db, dados, agendamentoId = null) {
 }
 
 // Configuração da aplicação e dos endpoints.
-export function criarApp(db) {
+export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/Sao_Paulo' } = {}) {
   const app = express();
 
   app.disable("x-powered-by");
@@ -253,6 +274,7 @@ export function criarApp(db) {
 
   app.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
+    res.set("X-Servidor-Agora", horarioComercial(agora(), fusoHorario));
 
     if (
       ["POST", "PUT", "PATCH"].includes(req.method) &&
@@ -309,6 +331,7 @@ export function criarApp(db) {
     const dados = validarCadastro(req.body);
 
     const clienteId = executarTransacao(db, () => {
+      avisarDuplicado(db, dados);
       const resultadoCliente = db.prepare(`
         INSERT INTO clientes (nome, telefone)
         VALUES (?, ?)
@@ -384,6 +407,7 @@ export function criarApp(db) {
 
       }
 
+      avisarDuplicado(db, dados, petId);
       db.prepare(`
         UPDATE clientes
         SET nome = ?, telefone = ?
@@ -489,6 +513,9 @@ export function criarApp(db) {
   // Cria um agendamento.
   app.post("/api/agendamentos", (req, res) => {
     const dados = validarAgendamento(req.body);
+    if (dados.data_hora < horarioComercial(agora(), fusoHorario)) {
+      throw new ErroHttp(400, 'Escolha uma data e horário futuros.', 'AGENDAMENTO_PASSADO');
+    }
 
     const agendamentoId = gravarAgendamento(db, dados);
 
@@ -569,6 +596,7 @@ export function criarApp(db) {
     if (erro instanceof ErroHttp) {
       return res.status(erro.status).json({
         mensagem: erro.message,
+        codigo: erro.codigo,
       });
     }
 
