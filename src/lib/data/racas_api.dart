@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'especie_racas.dart';
+
 class RacasException implements Exception {
   final String mensagem;
   const RacasException(this.mensagem);
@@ -15,23 +17,28 @@ class RacasApi {
   static final endpoint = Uri.https('query.wikidata.org', '/sparql');
 
   // Somente nomes em português; não há fallback para rótulos em inglês.
-  static const consulta = """
+  String get consulta =>
+      """
 PREFIX wd: <http://www.wikidata.org/entity/>
 PREFIX wdt: <http://www.wikidata.org/prop/direct/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 SELECT DISTINCT ?nome WHERE {
-  ?raca wdt:P31 wd:Q39367;
+  ?raca wdt:P31 wd:${especie.idWikidata};
         rdfs:label ?nome.
   FILTER(LANG(?nome) = "pt")
 }
 ORDER BY ?nome
 """;
 
+  final EspecieRacas especie;
   final http.Client _client;
   final Duration timeout;
 
-  RacasApi({http.Client? client, this.timeout = const Duration(seconds: 15)})
-    : _client = client ?? http.Client();
+  RacasApi({
+    http.Client? client,
+    this.timeout = const Duration(seconds: 15),
+    this.especie = EspecieRacas.cachorro,
+  }) : _client = client ?? http.Client();
 
   Future<List<String>> consultar() async {
     try {

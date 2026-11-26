@@ -13,12 +13,14 @@ class ClienteFormScreen extends StatefulWidget {
   final Cliente? cliente;
   final Pet? pet;
   final RacasRepository? racasRepository;
+  final RacasRepository? racasGatosRepository;
 
   const ClienteFormScreen({
     super.key,
     this.cliente,
     this.pet,
     this.racasRepository,
+    this.racasGatosRepository,
   });
 
   @override
@@ -303,9 +305,15 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
               ),
               const SizedBox(height: 12),
               CampoRaca(
+                // Uma troca de espécie encerra a lista e a espera anteriores,
+                // mantendo o texto do mesmo controller.
+                key: ValueKey(_especie),
                 controller: _racaController,
-                repository: widget.racasRepository ?? RacasRepository.instancia,
-                sugerir: _especie == 'Cachorro',
+                repository: _especie == 'Gato'
+                    ? widget.racasGatosRepository ??
+                          RacasRepository.instanciaGatos
+                    : widget.racasRepository ?? RacasRepository.instancia,
+                sugerir: _especie == 'Cachorro' || _especie == 'Gato',
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(

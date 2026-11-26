@@ -112,11 +112,11 @@ Para importar registros antigos, use **⋮ → Importar dados antigos**, na Agen
 
 ## Sugestões de raça
 
-No cadastro ou edição de um cachorro, digite pelo menos duas letras no campo **Raça**. As sugestões aparecem no próprio campo, com até aproximadamente cinco itens visíveis e rolagem. A busca ignora acentos, maiúsculas e hífens: `alemao` encontra `Pastor-alemão`. Toque em um nome para preencher o campo, ou continue escrevendo livremente.
+No cadastro ou edição de um cachorro ou gato, digite pelo menos duas letras no campo **Raça**. As sugestões aparecem no próprio campo, com até aproximadamente cinco itens visíveis e rolagem. A busca ignora acentos, maiúsculas e hífens: `alemao` encontra `Pastor-alemão` e `siames` encontra `Gato siamês`, conforme a espécie. Toque em um nome para preencher o campo, ou continue escrevendo livremente.
 
-A raça continua opcional. Para gatos e outras espécies, o preenchimento é manual. Trocar a espécie não apaga o texto existente.
+A raça continua opcional. Cachorros e gatos têm catálogos separados; para **Outro**, o preenchimento é manual. Trocar a espécie fecha as sugestões anteriores sem apagar o texto existente.
 
-Os nomes em português são consultados no Wikidata e guardados em um cache SQLite próprio por sete dias. A digitação filtra a lista local; não envia o texto digitado ao serviço. Um cache vencido continua utilizável enquanto a atualização é tentada. Sem sugestões ou com falha, o campo permanece livre, sem mensagens de status. A disponibilidade do Wikidata não altera a conexão com o backend do projeto.
+Os nomes em português são consultados no Wikidata e guardados em caches SQLite separados por espécie, por sete dias. A digitação filtra a lista local; não envia o texto digitado ao serviço. Um cache vencido continua utilizável enquanto a atualização é tentada. Sem sugestões ou com falha, o campo permanece livre, sem mensagens de status. A disponibilidade do Wikidata não altera a conexão com o backend do projeto.
 
 ## Foto do pet
 
@@ -167,7 +167,7 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - Feedback de carregamento, sucesso, erro e confirmação de exclusão.
 - Cache SQLite para consulta offline, com diagnóstico da conexão e da última atualização nos logs de desenvolvimento.
 - Importação segura do SQLite da Etapa 4 para o backend.
-- Consulta ao Wikidata, autocomplete de raças de cachorro em português e cache local de sete dias.
+- Consulta ao Wikidata, autocomplete de raças de cachorros e gatos em português e cache local de sete dias por espécie.
 
 ## Limitações conhecidas
 

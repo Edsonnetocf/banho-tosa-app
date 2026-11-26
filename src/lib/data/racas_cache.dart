@@ -4,6 +4,7 @@ import 'package:path/path.dart' as path;
 import 'package:sqflite/sqflite.dart';
 
 import 'catalogo_racas.dart';
+import 'especie_racas.dart';
 
 abstract class RacasCache {
   Future<CatalogoRacas?> ler();
@@ -14,16 +15,22 @@ abstract class RacasCache {
 // Arquivo próprio: não modifica o cache da API nem os bancos anteriores.
 class RacasCacheSqlite implements RacasCache {
   final String? diretorio;
+  final EspecieRacas especie;
   Future<Database>? _abertura;
 
-  RacasCacheSqlite({this.diretorio});
+  RacasCacheSqlite({this.diretorio, this.especie = EspecieRacas.cachorro});
+
+  // Preserva o arquivo já usado por cachorros, sem migração ou perda de dados.
+  String get nomeArquivo => especie == EspecieRacas.cachorro
+      ? 'banho_tosa_racas_cache.db'
+      : 'banho_tosa_racas_gatos_cache.db';
 
   Future<Database> get _database => _abertura ??= _abrir();
 
   Future<Database> _abrir() async => openDatabase(
     path.join(
       diretorio ?? await getDatabasesPath(),
-      'banho_tosa_racas_cache.db',
+      nomeArquivo,
     ),
     version: 1,
     onCreate: (db, _) => db.execute(

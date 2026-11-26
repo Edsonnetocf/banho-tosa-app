@@ -62,7 +62,7 @@ void main() {
                 'id': 7,
                 'cliente_id': 1,
                 'nome': 'Pet de teste',
-                'especie': 'Gato',
+                'especie': 'Outro',
                 'raca': '',
                 'porte': 'Médio',
               },

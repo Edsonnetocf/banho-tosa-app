@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../utils/app_log.dart';
 import 'catalogo_racas.dart';
+import 'especie_racas.dart';
 import 'racas_api.dart';
 import 'racas_cache.dart';
 
@@ -9,18 +10,21 @@ enum EstadoRacas { inicial, carregando, sucesso, vazio, erro }
 
 class RacasRepository extends ChangeNotifier {
   static final instancia = RacasRepository();
+  static final instanciaGatos = RacasRepository(especie: EspecieRacas.gato);
+  final EspecieRacas especie;
   final RacasApi api;
   final RacasCache cache;
   final DateTime Function() _agora;
   final Duration validade;
 
   RacasRepository({
+    this.especie = EspecieRacas.cachorro,
     RacasApi? api,
     RacasCache? cache,
     DateTime Function()? agora,
     this.validade = const Duration(days: 7),
-  }) : api = api ?? RacasApi(),
-       cache = cache ?? RacasCacheSqlite(),
+  }) : api = api ?? RacasApi(especie: especie),
+       cache = cache ?? RacasCacheSqlite(especie: especie),
        _agora = agora ?? DateTime.now;
 
   CatalogoRacas? _catalogo;
@@ -43,7 +47,7 @@ class RacasRepository extends ChangeNotifier {
     if (_catalogo?.validoEm(_agora(), validade) ?? false) {
       AppLog.info(
         'RACAS',
-        'Cache em memória válido | ${nomes.length} nomes | sem nova consulta.',
+        '${especie.descricao} | Cache em memória válido | ${nomes.length} nomes | sem nova consulta.',
       );
       return;
     }
@@ -59,12 +63,15 @@ class RacasRepository extends ChangeNotifier {
         AppLog.info(
           'RACAS',
           _catalogo == null
-              ? 'Nenhum catálogo no cache local.'
-              : 'Cache local carregado | ${nomes.length} nomes | atualizado em $atualizadoEm.',
+              ? '${especie.descricao} | Nenhum catálogo no cache local.'
+              : '${especie.descricao} | Cache local carregado | ${nomes.length} nomes | atualizado em $atualizadoEm.',
         );
       } catch (_) {
         falhaCache = true;
-        AppLog.aviso('RACAS', 'Falha ao ler o cache; tentando o Wikidata.');
+        AppLog.aviso(
+          'RACAS',
+          '${especie.descricao} | Falha ao ler o cache; tentando o Wikidata.',
+        );
       }
       // Publica os dados guardados antes de aguardar a rede.
       notifyListeners();
@@ -74,38 +81,44 @@ class RacasRepository extends ChangeNotifier {
       estado = EstadoRacas.sucesso;
       AppLog.sucesso(
         'RACAS',
-        'Cache dentro do prazo | sem consulta ao Wikidata.',
+        '${especie.descricao} | Cache dentro do prazo | sem consulta ao Wikidata.',
       );
       notifyListeners();
       return;
     }
 
     try {
-      AppLog.info('WIKIDATA', 'Consultando nomes de raças em português.');
+      AppLog.info(
+        'WIKIDATA',
+        'Consultando nomes de raças de ${especie.descricao} em português.',
+      );
       final recebidos = await api.consultar();
       if (recebidos.isEmpty) {
         // Uma resposta vazia não apaga um catálogo válido anterior.
         estado = EstadoRacas.vazio;
         AppLog.aviso(
           'WIKIDATA',
-          'Consulta sem nomes | catálogo anterior preservado.',
+          '${especie.descricao} | Consulta sem nomes | catálogo anterior preservado.',
         );
       } else {
         _catalogo = CatalogoRacas(nomes: recebidos, atualizadoEm: _agora());
         estado = EstadoRacas.sucesso;
         AppLog.sucesso(
           'WIKIDATA',
-          '${recebidos.length} nomes em português recebidos.',
+          '${recebidos.length} nomes de raças de ${especie.descricao} em português recebidos.',
         );
         try {
           await cache.salvar(_catalogo!);
-          AppLog.sucesso('RACAS', 'Catálogo salvo no cache local.');
+          AppLog.sucesso(
+            'RACAS',
+            '${especie.descricao} | Catálogo salvo no cache local.',
+          );
         } catch (_) {
           // A consulta continua utilizável em memória se a gravação falhar.
           falhaCache = true;
           AppLog.aviso(
             'RACAS',
-            'Falha ao salvar cache; catálogo disponível em memória.',
+            '${especie.descricao} | Falha ao salvar cache; catálogo disponível em memória.',
           );
         }
       }
@@ -114,7 +127,7 @@ class RacasRepository extends ChangeNotifier {
       estado = EstadoRacas.erro;
       AppLog.erro(
         'WIKIDATA',
-        '${erro.mensagem} | ${nomes.length} nomes disponíveis no cache.',
+        '${especie.descricao} | ${erro.mensagem} | ${nomes.length} nomes disponíveis no cache.',
       );
     } finally {
       notifyListeners();
