@@ -6,85 +6,113 @@ import 'foto_pet.dart';
 class AgendamentoTile extends StatelessWidget {
   final Agendamento agendamento;
   final String? caminhoFoto;
-  final VoidCallback? onEditar;
-  final VoidCallback? onExcluir;
+  final VoidCallback onTap;
 
   const AgendamentoTile({
     super.key,
     required this.agendamento,
     this.caminhoFoto,
-    this.onEditar,
-    this.onExcluir,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final a = agendamento;
     final hora =
-        '${agendamento.dataHora.hour.toString().padLeft(2, '0')}:'
-        '${agendamento.dataHora.minute.toString().padLeft(2, '0')}';
-
-    final data =
-        '${agendamento.dataHora.day.toString().padLeft(2, '0')}/'
-        '${agendamento.dataHora.month.toString().padLeft(2, '0')}/'
-        '${agendamento.dataHora.year}';
-
-    final card = Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            FotoPet(caminho: caminhoFoto),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${agendamento.petNome} (${agendamento.clienteNome})',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
+        '${a.dataHora.hour.toString().padLeft(2, '0')}:${a.dataHora.minute.toString().padLeft(2, '0')}';
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: MediaQuery.textScalerOf(context).scale(16) > 22
+              ? Row(
+                  children: [
+                    FotoPet(caminho: caminhoFoto, tamanho: 38),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 12,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                a.petNome,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(
+                                hora,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(a.servico),
+                          Text(
+                            a.clienteNome,
+                            style: TextStyle(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Text(agendamento.servico),
-                  Text('$data • $hora'),
-                ],
-              ),
-            ),
-            if (onEditar != null || onExcluir != null)
-              PopupMenuButton<String>(
-                tooltip: 'Opções do agendamento',
-                onSelected: (opcao) {
-                  if (opcao == 'editar') {
-                    onEditar?.call();
-                  } else if (opcao == 'excluir') {
-                    onExcluir?.call();
-                  }
-                },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'editar',
-                    child: Text('Editar'),
-                  ),
-                  PopupMenuItem(
-                    value: 'excluir',
-                    child: Text('Excluir'),
-                  ),
-                ],
-              )
-            else
-              const ExcludeSemantics(
-                child: Icon(Icons.pets),
-              ),
-          ],
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right,
+                      semanticLabel: 'Ver detalhes',
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Text(
+                      hora,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 10),
+                    FotoPet(caminho: caminhoFoto, tamanho: 38),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            a.petNome,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '${a.servico} · ${a.clienteNome}',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.chevron_right,
+                      semanticLabel: 'Ver detalhes',
+                    ),
+                  ],
+                ),
         ),
       ),
     );
-
-    if (onEditar == null && onExcluir == null) {
-      return MergeSemantics(child: card);
-    }
-
-    return card;
   }
 }

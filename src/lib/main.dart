@@ -2,10 +2,14 @@ import 'data/app_repository.dart';
 import 'data/app_scope.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 
 import 'screens/splash_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('pt_BR');
   runApp(const BanhoTosaApp());
 }
 
@@ -20,6 +24,9 @@ class BanhoTosaApp extends StatelessWidget {
       repository: repository ?? AppRepository.instancia,
       child: MaterialApp(
         title: 'Banho & Tosa App',
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           primaryColor: const Color(0xFF0B6374),

@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:intl/date_symbol_data_local.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -12,6 +14,7 @@ import 'support/fakes.dart';
 import 'support/fotos_fakes.dart';
 
 void main() {
+  setUpAll(() => initializeDateFormatting('pt_BR'));
   testWidgets('Splash abre a navegação e apresenta dados retornados pela API', (
     tester,
   ) async {
@@ -33,7 +36,7 @@ void main() {
     expect(find.text('Banho & Tosa App'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
-    expect(find.text('Nenhum agendamento cadastrado.'), findsOneWidget);
+    expect(find.text('Nenhum agendamento neste dia.'), findsOneWidget);
     expect(find.textContaining('Servidor conectado'), findsNothing);
     expect(find.textContaining('Consulta offline'), findsNothing);
     await tester.tap(find.byTooltip('Mais opções'));
@@ -101,7 +104,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
       expect(repo.offline, isTrue);
-      expect(find.text('Nenhum agendamento cadastrado.'), findsOneWidget);
+      expect(find.text('Nenhum agendamento neste dia.'), findsOneWidget);
       expect(find.textContaining('Consulta offline'), findsNothing);
       expect(find.textContaining('Sem conexão'), findsNothing);
       expect(

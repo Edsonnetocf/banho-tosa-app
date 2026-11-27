@@ -8,10 +8,14 @@ import '../models/cliente.dart';
 
 class NovoAgendamentoScreen extends StatefulWidget {
   final Agendamento? agendamento;
+  final DateTime? dataInicial;
+  final ValueChanged<DateTime>? onSalvo;
 
   const NovoAgendamentoScreen({
     super.key,
     this.agendamento,
+    this.dataInicial,
+    this.onSalvo,
   });
 
   @override
@@ -45,15 +49,24 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     _servico = agendamento?.servico ?? 'Banho';
 
     final agora = AppScope.read(context).agoraAgendamento;
+    final proximo = DateTime(
+      agora.year,
+      agora.month,
+      agora.day,
+      agora.hour,
+      agora.minute + 1,
+    );
+    final escolhido = widget.dataInicial;
+    final hoje =
+        escolhido != null &&
+        escolhido.year == agora.year &&
+        escolhido.month == agora.month &&
+        escolhido.day == agora.day;
     _data =
         agendamento?.dataHora ??
-        DateTime(
-          agora.year,
-          agora.month,
-          agora.day,
-          agora.hour,
-          agora.minute + 1,
-        );
+        (escolhido == null || hoje
+            ? proximo
+            : DateTime(escolhido.year, escolhido.month, escolhido.day, 9));
     _horario = TimeOfDay.fromDateTime(_data);
 
     _carregarClientes();
@@ -172,6 +185,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
         ),
       );
 
+      widget.onSalvo?.call(dataHora);
       Navigator.pop(context, true);
     } catch (erro) {
       if (!mounted) return;

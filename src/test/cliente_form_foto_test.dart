@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:intl/date_symbol_data_local.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -64,6 +66,7 @@ class CenarioFotos {
       fotos: FotosPetRepository(servidor: 'http://teste/api', store: local),
       api: ApiClient(
         baseUrl: 'http://teste/api',
+        agora: () => DateTime(2030, 1, 1),
         client: MockClient((r) async {
           if (r.method == 'POST' || r.method == 'PUT') {
             enviado = jsonDecode(r.body) as Map<String, dynamic>;
@@ -199,6 +202,7 @@ class CenarioFotos {
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('pt_BR'));
   WidgetController.hitTestWarningShouldBeFatal = true;
   late CenarioFotos c;
   setUp(() async {

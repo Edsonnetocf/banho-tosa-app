@@ -110,6 +110,16 @@ Troque o IP pelo endereço real do computador e selecione o dispositivo indicado
 
 Para importar registros antigos, use **⋮ → Importar dados antigos**, na Agenda ou em Clientes. Consulte as condições e os limites na documentação da etapa.
 
+## Agenda mensal
+
+A aba Agenda abre no dia atual do relógio comercial da API. Use as setas ou deslize o calendário para mudar o mês. Um ponto marca os dias com agendamentos; toque em uma data para ver seus atendimentos em ordem de horário. **Hoje** retorna à data atual. O dia escolhido é mantido ao alternar entre Agenda e Clientes.
+
+Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, horário, serviço, espécie, raça e porte. **Editar** abre o formulário existente; **Excluir** pede confirmação. Essas ações exigem conexão, enquanto o calendário, as fotos e as fichas continuam disponíveis para consulta com os dados locais já carregados.
+
+**Novo Agendamento** utiliza o dia selecionado. Para hoje, sugere o próximo minuto; para um dia futuro, começa às 09:00, permitindo alterar o horário. Dias passados ficam disponíveis para consulta e edição do histórico. Tentar criar um atendimento neles mostra uma orientação para escolher uma data futura. Após salvar, a agenda acompanha o dia informado, inclusive quando a data foi alterada no formulário.
+
+As marcações e a lista são atualizadas após criar, editar, excluir ou usar **⋮ → Atualizar dados**. Não há uma consulta à API por clique em cada data. Os menus de atualização e importação permanecem disponíveis.
+
 ## Validações do cadastro e da agenda
 
 Nome do cliente exige pelo menos duas letras e aceita acentos, espaços, hífen e apóstrofo. Nome do pet exige pelo menos uma letra e permite combinações como `K9` e `R2-D2`. Raça continua opcional e livre; quando preenchida, precisa conter uma letra. Espaços repetidos e nas extremidades são corrigidos ao salvar.
@@ -120,7 +130,7 @@ Ao coincidir telefone e nome do pet com outro cadastro, a API informa possível 
 
 Os erros aparecem sob os campos ao tentar salvar, e a tela rola até o primeiro erro. As regras também são aplicadas na API. Registros existentes não são reescritos automaticamente; ao editar, dados inválidos precisam ser corrigidos antes de salvar. As validações de texto também se aplicam à importação, que é recusada por inteiro se algum dado do lote for inválido.
 
-Novos agendamentos exigem data e horário que ainda não passaram. O calendário começa no dia atual e o horário inicial é o próximo minuto. O app usa o relógio comercial informado pela API, no fuso `America/Sao_Paulo`, para manter a mesma referência mesmo se o emulador estiver em outro fuso. A API confere novamente ao receber o pedido. A edição de agendamentos antigos e a importação de horários históricos continuam permitidas.
+Novos agendamentos exigem data e horário que ainda não passaram. O seletor de data de novos agendamentos começa no dia atual. O horário inicial é o próximo minuto para hoje e 09:00 para outro dia escolhido na agenda. O app usa o relógio comercial informado pela API, no fuso `America/Sao_Paulo`, para manter a mesma referência mesmo se o emulador estiver em outro fuso. A API confere novamente ao receber o pedido. A edição de agendamentos antigos e a importação de horários históricos continuam permitidas.
 
 Para conferir as novas regras, reinicie a API e o app. Tente salvar nomes `1`, telefone `11111111111` e raça `123`; depois corrija os dados. Cadastre duas vezes o mesmo telefone com o mesmo nome de pet e experimente as duas opções do aviso. Na agenda, confira a rejeição de um horário que passou durante o preenchimento e a edição de um registro antigo.
 
@@ -176,7 +186,7 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - Cadastro e edição de cliente e pet em uma transação.
 - Consulta dos detalhes dos pets.
 - Foto opcional do pet pela galeria, com troca, remoção e atualização compartilhada nos detalhes e na Agenda.
-- CRUD de agendamentos, validações e prevenção de conflito de horário.
+- Agenda mensal com marcação dos dias ocupados, lista diária por horário, ficha de detalhes e CRUD de agendamentos com prevenção de conflito de horário.
 - Exclusão de clientes sem agendamentos, com remoção dos pets em cascata.
 - Feedback de carregamento, sucesso, erro e confirmação de exclusão.
 - Cache SQLite para consulta offline, com diagnóstico da conexão e da última atualização nos logs de desenvolvimento.
