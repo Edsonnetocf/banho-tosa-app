@@ -110,9 +110,11 @@ Troque o IP pelo endereço real do computador e selecione o dispositivo indicado
 
 Para importar registros antigos, use **⋮ → Importar dados antigos**, na Agenda ou em Clientes. Consulte as condições e os limites na documentação da etapa.
 
-## Agenda mensal
+## Agenda semanal e mensal
 
-A aba Agenda abre no dia atual do relógio comercial da API. Use as setas ou deslize o calendário para mudar o mês. Um ponto marca os dias com agendamentos; toque em uma data para ver seus atendimentos em ordem de horário. **Hoje** retorna à data atual. O dia escolhido é mantido ao alternar entre Agenda e Clientes.
+A aba Agenda abre na semana do dia atual do relógio comercial da API, com os sete dias em uma faixa compacta. Use as setas ou deslize para mudar a semana. **Abrir calendário** expande o mês; nessa visão, as setas e o deslize mudam o mês. Escolher uma data recolhe o calendário para a semana correspondente; **Recolher calendário** também retorna à visão compacta.
+
+Um ponto marca os dias com agendamentos; toque em uma data para ver seus atendimentos em ordem de horário. **Hoje** retorna à data atual. O dia escolhido e a visão aberta são mantidos ao alternar entre Agenda e Clientes.
 
 Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, horário, serviço, espécie, raça e porte. **Editar** abre o formulário existente; **Excluir** pede confirmação. Essas ações exigem conexão, enquanto o calendário, as fotos e as fichas continuam disponíveis para consulta com os dados locais já carregados.
 
@@ -186,7 +188,7 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - Cadastro e edição de cliente e pet em uma transação.
 - Consulta dos detalhes dos pets.
 - Foto opcional do pet pela galeria, com troca, remoção e atualização compartilhada nos detalhes e na Agenda.
-- Agenda mensal com marcação dos dias ocupados, lista diária por horário, ficha de detalhes e CRUD de agendamentos com prevenção de conflito de horário.
+- Agenda semanal compacta com calendário mensal expansível, marcação dos dias ocupados, lista diária por horário, ficha de detalhes e CRUD de agendamentos com prevenção de conflito de horário.
 - Exclusão de clientes sem agendamentos, com remoção dos pets em cascata.
 - Feedback de carregamento, sucesso, erro e confirmação de exclusão.
 - Cache SQLite para consulta offline, com diagnóstico da conexão e da última atualização nos logs de desenvolvimento.

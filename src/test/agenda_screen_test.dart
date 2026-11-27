@@ -157,7 +157,14 @@ class CenarioAgenda {
 
   Future<void> dia(WidgetTester tester, String data) async {
     final alvo = find.byKey(ValueKey('dia_agenda_$data'));
-    await tester.ensureVisible(alvo);
+    // Rola apenas a lista vertical, sem deslocar o PageView do calendário.
+    await tester
+        .state<ScrollableState>(rolagem)
+        .position
+        .ensureVisible(
+          tester.renderObject(alvo),
+          alignment: 0.5,
+        );
     await tester.pumpAndSettle();
     await tester.tap(alvo);
     await tester.pumpAndSettle();
@@ -269,7 +276,7 @@ void main() {
   );
 
   testWidgets(
-    'calendário em português mostra marcadores e apenas os horários do dia',
+    'semana em português mostra marcadores e apenas os horários do dia',
     (tester) async {
       final semantica = tester.ensureSemantics();
       try {
@@ -307,6 +314,8 @@ void main() {
   ) async {
     c.agora = DateTime(2030, 1, 31, 10);
     await c.abrir(tester);
+    await tester.tap(find.text('Abrir calendário'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Próximo mês'));
     await tester.pumpAndSettle();
     expect(
@@ -328,7 +337,79 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('trocar de aba e atualizar dados preserva o dia escolhido', (
+  testWidgets('semana ocupa uma faixa e o mês recolhe ao escolher outra data', (
+    tester,
+  ) async {
+    await c.abrir(tester);
+    CalendarioAgenda calendario() =>
+        tester.widget<CalendarioAgenda>(find.byType(CalendarioAgenda));
+    expect(calendario().mesCompleto, isFalse);
+    for (final numero in [19, 20, 21, 22, 23, 24, 25]) {
+      expect(
+        find.byKey(ValueKey('dia_agenda_2030-05-$numero')),
+        findsOneWidget,
+      );
+    }
+    expect(find.byKey(const ValueKey('dia_agenda_2030-05-01')), findsNothing);
+    final alturaSemanal = tester.getSize(find.byType(CalendarioAgenda)).height;
+    await c.dia(tester, '2030-05-21');
+    await tester.tap(find.text('Abrir calendário'));
+    await tester.pumpAndSettle();
+    expect(calendario().mesCompleto, isTrue);
+    expect(calendario().selecionado, DateTime.utc(2030, 5, 21));
+    expect(
+      tester.getSize(find.byType(CalendarioAgenda)).height,
+      greaterThan(alturaSemanal + 150),
+    );
+    await tester.tap(find.text('Recolher calendário'));
+    await tester.pumpAndSettle();
+    expect(calendario().selecionado, DateTime.utc(2030, 5, 21));
+    expect(calendario().mesCompleto, isFalse);
+    await tester.tap(find.text('Abrir calendário'));
+    await tester.pumpAndSettle();
+    await c.dia(tester, '2030-05-30');
+    expect(calendario().mesCompleto, isFalse);
+    expect(calendario().selecionado, DateTime.utc(2030, 5, 30));
+    // A semana inclui o sábado do mês seguinte e ele continua selecionável.
+    await c.dia(tester, '2030-06-01');
+    expect(calendario().selecionado, DateTime.utc(2030, 6, 1));
+    expect(find.text('Junho de 2030'), findsOneWidget);
+    await tester.tap(find.text('Hoje'));
+    await tester.pumpAndSettle();
+    expect(calendario().mesCompleto, isFalse);
+    expect(calendario().selecionado, DateTime.utc(2030, 5, 20));
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('setas e deslize mudam sete dias, inclusive na virada do ano', (
+    tester,
+  ) async {
+    c.agora = DateTime(2030, 12, 30, 10);
+    await c.abrir(tester);
+    DateTime selecionado() => tester
+        .widget<CalendarioAgenda>(find.byType(CalendarioAgenda))
+        .selecionado;
+    await tester.tap(find.byTooltip('Próxima semana'));
+    await tester.pumpAndSettle();
+    expect(selecionado(), DateTime.utc(2031, 1, 6));
+    expect(find.text('Janeiro de 2031'), findsOneWidget);
+    await tester.tap(find.byTooltip('Semana anterior'));
+    await tester.pumpAndSettle();
+    expect(selecionado(), DateTime.utc(2030, 12, 30));
+    await tester.drag(
+      find.byKey(const ValueKey('calendario_agenda')),
+      const Offset(-300, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(selecionado(), DateTime.utc(2031, 1, 6));
+    await tester.tap(find.text('Hoje'));
+    await tester.pumpAndSettle();
+    expect(selecionado(), DateTime.utc(2030, 12, 30));
+    expect(find.byKey(const ValueKey('dia_agenda_2031-01-01')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('trocar de aba e atualizar dados preserva o dia e a visão', (
     tester,
   ) async {
     await c.abrir(tester);
@@ -346,6 +427,25 @@ void main() {
       DateTime.utc(2030, 5, 21),
     );
     expect(find.byKey(const ValueKey('agendamento_3')), findsOneWidget);
+    expect(
+      tester
+          .widget<CalendarioAgenda>(find.byType(CalendarioAgenda))
+          .mesCompleto,
+      isFalse,
+    );
+    await tester.tap(find.text('Abrir calendário'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NavigationDestination).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(NavigationDestination).first);
+    await tester.pumpAndSettle();
+    await c.repo.atualizar();
+    await tester.pumpAndSettle();
+    final calendario = tester.widget<CalendarioAgenda>(
+      find.byType(CalendarioAgenda),
+    );
+    expect(calendario.mesCompleto, isTrue);
+    expect(calendario.selecionado, DateTime.utc(2030, 5, 21));
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -517,7 +617,16 @@ void main() {
           escala: escala,
         );
         expect(tester.takeException(), isNull);
-        await c.fotografar(tester, 'agenda-${largura.toInt()}');
+        await c.fotografar(tester, 'semana-${largura.toInt()}');
+        await tester.tap(find.text('Abrir calendário'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        await c.fotografar(tester, 'mes-${largura.toInt()}');
+        await tester.ensureVisible(find.text('Recolher calendário'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Recolher calendário'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
         await c.detalhes(tester, 1);
         expect(tester.takeException(), isNull);
         await c.fotografar(tester, 'detalhes-${largura.toInt()}');

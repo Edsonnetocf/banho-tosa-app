@@ -22,6 +22,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
   DateTime? _selecionado;
   DateTime? _focado;
   bool _interagiu = false;
+  bool _mesAberto = false;
 
   @override
   void didChangeDependencies() {
@@ -34,19 +35,35 @@ class _AgendaScreenState extends State<AgendaScreen> {
     }
   }
 
-  void _selecionar(DateTime dia, {bool interagiu = true}) {
+  void _selecionar(
+    DateTime dia, {
+    bool interagiu = true,
+    bool recolher = false,
+  }) {
     setState(() {
       _selecionado = diaAgenda(dia);
       _focado = diaAgenda(dia);
       _interagiu = interagiu;
+      if (recolher) _mesAberto = false;
     });
   }
 
-  void _mudarMes(DateTime mes) {
-    if (_focado!.year == mes.year && _focado!.month == mes.month) return;
-    final ultimo = DateTime.utc(mes.year, mes.month + 1, 0).day;
+  void _alternarCalendario() {
+    setState(() {
+      _mesAberto = !_mesAberto;
+      _focado = _selecionado;
+    });
+  }
+
+  void _mudarPeriodo(DateTime data) {
+    if (!_mesAberto) {
+      if (diaAgenda(data) != _focado) _selecionar(data);
+      return;
+    }
+    if (_focado!.year == data.year && _focado!.month == data.month) return;
+    final ultimo = DateTime.utc(data.year, data.month + 1, 0).day;
     _selecionar(
-      DateTime.utc(mes.year, mes.month, math.min(_selecionado!.day, ultimo)),
+      DateTime.utc(data.year, data.month, math.min(_selecionado!.day, ultimo)),
     );
   }
 
@@ -179,8 +196,10 @@ class _AgendaScreenState extends State<AgendaScreen> {
                     focado: _focado!,
                     hoje: diaAgenda(repo.agoraAgendamento),
                     dias: dias,
-                    onSelecionar: _selecionar,
-                    onMes: _mudarMes,
+                    mesCompleto: _mesAberto,
+                    onSelecionar: (dia) => _selecionar(dia, recolher: true),
+                    onPagina: _mudarPeriodo,
+                    onAlternar: _alternarCalendario,
                   ),
                 ),
               ),
