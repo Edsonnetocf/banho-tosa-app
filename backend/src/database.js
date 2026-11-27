@@ -1,3 +1,4 @@
+import { configuracaoPadrao, lerConfiguracao } from './agenda.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -38,14 +39,41 @@ export function abrirBanco(caminho) {
     CREATE TABLE IF NOT EXISTS agendamentos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       pet_id INTEGER NOT NULL,
-      data_hora TEXT NOT NULL UNIQUE,
+      data_hora TEXT NOT NULL,
       servico TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'agendado' CHECK(status IN ('agendado','em_atendimento','concluido','cancelado')),
+      duracao_minutos INTEGER NOT NULL DEFAULT 60 CHECK(duracao_minutos BETWEEN 5 AND 480),
       FOREIGN KEY (pet_id)
         REFERENCES pets (id)
         ON DELETE RESTRICT
     );
   `);
 
+  // A tabela antiga tinha UNIQUE no início: é necessário recriá-la para
+  // manter cancelamentos e permitir reutilizar o horário sem apagar o histórico.
+  if (!db.prepare('PRAGMA table_info(agendamentos)').all().some(c => c.name === 'status')) {
+    executarTransacao(db, () => {
+      const sequencia = db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'agendamentos'").get()?.seq ?? 0;
+      db.exec(`CREATE TABLE agendamentos_novos (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          pet_id INTEGER NOT NULL REFERENCES pets(id) ON DELETE RESTRICT,
+          data_hora TEXT NOT NULL, servico TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'agendado' CHECK(status IN ('agendado','em_atendimento','concluido','cancelado')),
+          duracao_minutos INTEGER NOT NULL DEFAULT 60 CHECK(duracao_minutos BETWEEN 5 AND 480));
+        INSERT INTO agendamentos_novos(id, pet_id, data_hora, servico, duracao_minutos)
+          SELECT id, pet_id, data_hora, servico,
+            CASE WHEN servico = 'Banho e Tosa' THEN 120 ELSE 60 END FROM agendamentos;
+        DROP TABLE agendamentos;
+        ALTER TABLE agendamentos_novos RENAME TO agendamentos;`);
+      const maximo = db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM agendamentos').get().id;
+      db.prepare("DELETE FROM sqlite_sequence WHERE name = 'agendamentos'").run();
+      db.prepare('INSERT INTO sqlite_sequence(name, seq) VALUES (?, ?)').run('agendamentos', Math.max(sequencia, maximo));
+      if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Migração não preservou os relacionamentos.');
+    });
+  }
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_agendamentos_intervalo ON agendamentos(data_hora, status);
+    CREATE TABLE IF NOT EXISTS configuracao_agenda (id INTEGER PRIMARY KEY CHECK(id = 1), dados TEXT NOT NULL);`);
+  db.prepare('INSERT OR IGNORE INTO configuracao_agenda(id, dados) VALUES (1, ?)').run(JSON.stringify(configuracaoPadrao));
   return db;
 }
 
@@ -93,6 +121,8 @@ export function consultarEstado(db) {
       a.pet_id,
       a.data_hora,
       a.servico,
+      a.status,
+      a.duracao_minutos,
       p.nome AS pet_nome,
       c.nome AS cliente_nome
     FROM agendamentos a
@@ -103,6 +133,7 @@ export function consultarEstado(db) {
 
   return {
     clientes,
-    agendamentos
+    agendamentos,
+    configuracao_agenda: lerConfiguracao(db)
   };
 }

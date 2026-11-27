@@ -1,3 +1,7 @@
+import '../models/configuracao_agenda.dart';
+import '../models/status_agendamento.dart';
+import '../utils/horarios_agenda.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../utils/app_log.dart';
@@ -30,6 +34,7 @@ class AppRepository extends ChangeNotifier {
 
   List<Cliente> clientes = const [];
   List<Agendamento> agendamentos = const [];
+  ConfiguracaoAgenda configuracaoAgenda = const ConfiguracaoAgenda();
   bool possuiDados = false;
   bool ocupado = false;
   bool offline = false;
@@ -53,6 +58,12 @@ class AppRepository extends ChangeNotifier {
     final novosAgendamentos = (estado['agendamentos'] as List)
         .map((a) => Agendamento.fromMap(Map<String, Object?>.from(a as Map)))
         .toList();
+    final config = ConfiguracaoAgenda.fromMap(
+      estado['configuracao_agenda'] == null
+          ? null
+          : Map<String, Object?>.from(estado['configuracao_agenda'] as Map),
+    );
+    configuracaoAgenda = config;
     clientes = List.unmodifiable(novosClientes);
     agendamentos = List.unmodifiable(novosAgendamentos);
     atualizadoEm = DateTime.tryParse(estado['atualizado_em'] as String? ?? '');
@@ -239,6 +250,53 @@ class AppRepository extends ChangeNotifier {
     return cliente.pets.length == 1 ? cliente.pets.single.id : null;
   }
 
+  Future<int?> adicionarPet({
+    required int clienteId,
+    required String nomePet,
+    required String especie,
+    required String raca,
+    required String porte,
+    bool confirmarDuplicado = false,
+  }) async {
+    nomePet = limparEspacos(nomePet);
+    raca = limparEspacos(raca);
+    final erro = validarNomePet(nomePet) ?? validarRaca(raca);
+    if (erro != null) throw ApiException(erro);
+    final resposta = await _gravarResposta(
+      'POST',
+      '/clientes/$clienteId/pets',
+      {
+        'nome': nomePet,
+        'especie': especie,
+        'raca': raca,
+        'porte': porte,
+        if (confirmarDuplicado) 'confirmar_duplicado': true,
+      },
+    );
+    final caminho = Uri.tryParse(resposta.localizacao ?? '')?.path ?? '';
+    final id = int.tryParse(
+      RegExp(r'/clientes/[1-9]\d*/pets/([1-9]\d*)/?$')
+              .firstMatch(caminho)
+              ?.group(1) ??
+          '',
+    );
+    return clientes
+        .where((c) => c.id == clienteId)
+        .expand((c) => c.pets)
+        .where((p) => p.id == id)
+        .firstOrNull
+        ?.id;
+  }
+
+  Future<void> alterarStatusAgendamento(int id, StatusAgendamento status) =>
+      _gravar('PATCH', '/agendamentos/$id/status', {'status': status.codigo});
+
+  Future<void> salvarConfiguracaoAgenda(ConfiguracaoAgenda config) async {
+    final erro = config.validar();
+    if (erro != null) throw ApiException(erro);
+    await _gravar('PUT', '/configuracao-agenda', config.toMap());
+  }
+
   Future<void> excluirCliente(int id) async {
     final ids = clientes
         .where((c) => c.id == id)
@@ -283,6 +341,18 @@ class AppRepository extends ChangeNotifier {
         'Escolha uma data e horário futuros.',
         codigo: 'AGENDAMENTO_PASSADO',
       );
+    }
+    final anterior = agendamentos.where((a) => a.id == id).firstOrNull;
+    if (id == null || anterior != null) {
+      final erroHorario = erroHorarioAgenda(
+        inicio: minuto,
+        servico: servico,
+        config: configuracaoAgenda,
+        agendamentos: agendamentos,
+        agora: agoraAgendamento,
+        anterior: anterior,
+      );
+      if (erroHorario != null) throw ApiException(erroHorario);
     }
     await _gravar(
       id == null ? 'POST' : 'PUT',

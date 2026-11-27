@@ -1,3 +1,4 @@
+import { configuracaoPadrao } from './agenda.js';
 // Importação única por instalação. Todo o lote e o recibo são atômicos.
 export function registrarImportacao(app, db, ferramentas) {
   const { ErroHttp, validarObjeto, validarCliente, validarPet, validarAgendamento,
@@ -43,8 +44,8 @@ export function registrarImportacao(app, db, ferramentas) {
         if (db.prepare('SELECT id FROM agendamentos WHERE data_hora = ?').get(valido.data_hora)) {
           throw new ErroHttp(409, `Importação cancelada: horário ocupado em ${valido.data_hora}. Nenhum registro foi importado.`);
         }
-        db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico) VALUES (?, ?, ?)')
-          .run(valido.pet_id, valido.data_hora, valido.servico);
+        db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos) VALUES (?, ?, ?, ?)')
+          .run(valido.pet_id, valido.data_hora, valido.servico, configuracaoPadrao.duracoes[valido.servico]);
       }
       const contagem = Object.fromEntries(['clientes', 'pets', 'agendamentos'].map(t => [t, dados[t].length]));
       db.prepare('INSERT INTO importacoes(origem, resultado) VALUES (?, ?)')

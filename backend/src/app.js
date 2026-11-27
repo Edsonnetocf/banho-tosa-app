@@ -1,3 +1,5 @@
+import { ErroHttp } from './erros.js';
+import { lerConfiguracao, validarConfiguracao, conferirIntervalo, statusAgendamento } from './agenda.js';
 import { registrarImportacao } from "./importacao.js";
 import express from "express";
 import { limparEspacos, erroNomeCliente, erroNomePet, erroTelefone, erroRaca,
@@ -8,15 +10,6 @@ import {
   listarClientes,
   consultarEstado,
 } from "./database.js";
-
-// Erros HTTP da aplicação.
-class ErroHttp extends Error {
-  constructor(status, mensagem, codigo) {
-    super(mensagem);
-    this.status = status;
-    this.codigo = codigo;
-  }
-}
 
 // Validações compartilhadas.
 function validarObjeto(valor, campo) {
@@ -190,77 +183,22 @@ function validarAgendamento(corpo) {
 // Cria ou atualiza um agendamento dentro de uma transação.
 function gravarAgendamento(db, dados, agendamentoId = null) {
   return executarTransacao(db, () => {
-    if (agendamentoId !== null) {
-      const agendamento = db.prepare(`
-        SELECT id
-        FROM agendamentos
-        WHERE id = ?
-      `).get(agendamentoId);
-
-      if (!agendamento) {
-        throw new ErroHttp(
-          404,
-          "Agendamento não encontrado."
-        );
-      }
+    const anterior = agendamentoId == null ? null
+      : db.prepare('SELECT * FROM agendamentos WHERE id = ?').get(agendamentoId);
+    if (agendamentoId != null && !anterior) throw new ErroHttp(404, 'Agendamento não encontrado.');
+    if (!db.prepare('SELECT id FROM pets WHERE id = ?').get(dados.pet_id)) {
+      throw new ErroHttp(404, 'Pet não encontrado.');
     }
-
-    const pet = db.prepare(`
-      SELECT id
-      FROM pets
-      WHERE id = ?
-    `).get(dados.pet_id);
-
-    if (!pet) {
-      throw new ErroHttp(404, "Pet não encontrado.");
-    }
-
-    const conflito = db.prepare(`
-      SELECT id
-      FROM agendamentos
-      WHERE data_hora = ? AND id != ?
-      LIMIT 1
-    `).get(
-      dados.data_hora,
-      agendamentoId ?? -1
-    );
-
-    if (conflito) {
-      throw new ErroHttp(
-        409,
-        "Já existe um agendamento para esta data e horário."
-      );
-    }
-
-    if (agendamentoId !== null) {
-      db.prepare(`
-        UPDATE agendamentos
-        SET pet_id = ?, data_hora = ?, servico = ?
-        WHERE id = ?
-      `).run(
-        dados.pet_id,
-        dados.data_hora,
-        dados.servico,
-        agendamentoId
-      );
-
+    const mudou = !anterior || anterior.data_hora !== dados.data_hora || anterior.servico !== dados.servico;
+    const duracao = anterior?.servico === dados.servico ? anterior.duracao_minutos : lerConfiguracao(db).duracoes[dados.servico];
+    if (mudou) conferirIntervalo(db, { ...dados, duracao_minutos: duracao, status: anterior?.status ?? 'agendado' }, agendamentoId ?? -1);
+    if (anterior) {
+      db.prepare('UPDATE agendamentos SET pet_id = ?, data_hora = ?, servico = ?, duracao_minutos = ? WHERE id = ?')
+        .run(dados.pet_id, dados.data_hora, dados.servico, duracao, agendamentoId);
       return agendamentoId;
     }
-
-    const resultado = db.prepare(`
-      INSERT INTO agendamentos (
-        pet_id,
-        data_hora,
-        servico
-      )
-      VALUES (?, ?, ?)
-    `).run(
-      dados.pet_id,
-      dados.data_hora,
-      dados.servico
-    );
-
-    return Number(resultado.lastInsertRowid);
+    return Number(db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos) VALUES (?, ?, ?, ?)')
+      .run(dados.pet_id, dados.data_hora, dados.servico, duracao).lastInsertRowid);
   });
 }
 
@@ -304,6 +242,30 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
   // Consulta os dados relacionados em uma única resposta.
   app.get("/api/estado", (req, res) => {
     res.status(200).json(consultarEstado(db));
+  });
+
+  app.put('/api/configuracao-agenda', (req, res) => {
+    const config = validarConfiguracao(req.body);
+    executarTransacao(db, () => db.prepare('UPDATE configuracao_agenda SET dados = ? WHERE id = 1').run(JSON.stringify(config)));
+    res.json(consultarEstado(db));
+  });
+
+  // Adiciona um pet ao tutor existente, sem reenviar nem alterar seus dados.
+  app.post('/api/clientes/:id/pets', (req, res) => {
+    const clienteId = validarIdentificador(req.params.id);
+    const corpo = validarObjeto(req.body, 'Pet');
+    const pet = validarPet(corpo);
+    if (corpo.confirmar_duplicado !== undefined && typeof corpo.confirmar_duplicado !== 'boolean') {
+      throw new ErroHttp(400, 'Confirmação de duplicidade inválida.');
+    }
+    const petId = executarTransacao(db, () => {
+      const cliente = db.prepare('SELECT telefone FROM clientes WHERE id = ?').get(clienteId);
+      if (!cliente) throw new ErroHttp(404, 'Cliente não encontrado.');
+      avisarDuplicado(db, { ...cliente, pet, confirmar_duplicado: corpo.confirmar_duplicado === true });
+      return Number(db.prepare('INSERT INTO pets(cliente_id, nome, especie, raca, porte) VALUES (?, ?, ?, ?, ?)')
+        .run(clienteId, pet.nome, pet.especie, pet.raca, pet.porte).lastInsertRowid);
+    });
+    res.status(201).location(`/api/clientes/${clienteId}/pets/${petId}`).json(consultarEstado(db));
   });
 
   // Lista os clientes com seus respectivos pets.
@@ -536,6 +498,21 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
     gravarAgendamento(db, dados, agendamentoId);
 
     res.status(200).json(consultarEstado(db));
+  });
+
+  app.patch('/api/agendamentos/:id/status', (req, res) => {
+    const id = validarIdentificador(req.params.id);
+    const corpo = validarObjeto(req.body, 'Status');
+    const status = validarOpcao(corpo.status, 'Status', statusAgendamento);
+    executarTransacao(db, () => {
+      const a = db.prepare('SELECT * FROM agendamentos WHERE id = ?').get(id);
+      if (!a) throw new ErroHttp(404, 'Agendamento não encontrado.');
+      if (a.status === 'cancelado' && status !== 'cancelado') {
+        conferirIntervalo(db, { ...a, status }, id, false);
+      }
+      db.prepare('UPDATE agendamentos SET status = ? WHERE id = ?').run(status, id);
+    });
+    res.json(consultarEstado(db));
   });
 
   // Exclui um agendamento.

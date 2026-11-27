@@ -147,7 +147,7 @@ void main() {
       await expectLater(
         repo.salvarAgendamento(
           petId: 2,
-          dataHora: DateTime(2030),
+          dataHora: DateTime(2030, 1, 1, 9),
           servico: 'Banho',
         ),
         throwsA(

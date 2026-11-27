@@ -1,8 +1,10 @@
+import '../utils/horarios_agenda.dart';
+import '../models/configuracao_agenda.dart';
+
 import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
 import '../data/api_client.dart';
-import '../utils/validacoes_cadastro.dart';
 import '../models/agendamento.dart';
 import '../models/cliente.dart';
 
@@ -68,7 +70,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
             ? proximo
             : DateTime(escolhido.year, escolhido.month, escolhido.day, 9));
     _horario = TimeOfDay.fromDateTime(_data);
-
+    if (!_editando) _ajustarHorario();
     _carregarClientes();
   }
 
@@ -104,12 +106,38 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     _horario.minute,
   );
 
+  String? _erroDoHorario(DateTime data) {
+    final repo = AppScope.read(context);
+    return erroHorarioAgenda(
+      inicio: data,
+      servico: _servico,
+      config: repo.configuracaoAgenda,
+      agendamentos: repo.agendamentos,
+      agora: repo.agoraAgendamento,
+      anterior: widget.agendamento,
+    );
+  }
+
+  List<DateTime> _horariosDisponiveis() {
+    final repo = AppScope.read(context);
+    return horariosDisponiveis(
+      dia: _data,
+      servico: _servico,
+      config: repo.configuracaoAgenda,
+      agendamentos: repo.agendamentos,
+      agora: repo.agoraAgendamento,
+      anterior: widget.agendamento,
+    );
+  }
+
+  void _ajustarHorario() {
+    if (_erroDoHorario(_dataHora) == null) return;
+    final opcoes = _horariosDisponiveis();
+    if (opcoes.isNotEmpty) _horario = TimeOfDay.fromDateTime(opcoes.first);
+  }
+
   void _validarHorario() {
-    _erroHorario =
-        !_editando &&
-            horarioNoPassado(_dataHora, AppScope.read(context).agoraAgendamento)
-        ? 'Escolha uma data e horário futuros.'
-        : null;
+    _erroHorario = _erroDoHorario(_dataHora);
   }
 
   // Abre o calendário para selecionar uma data.
@@ -126,6 +154,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     if (novaData != null && mounted) {
       setState(() {
         _data = novaData;
+        _ajustarHorario();
         if (_tentouSalvar) _validarHorario();
       });
     }
@@ -190,7 +219,16 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     } catch (erro) {
       if (!mounted) return;
 
-      if (erro is ApiException && erro.codigo == 'AGENDAMENTO_PASSADO') {
+      if (erro is ApiException &&
+          const [
+            'AGENDAMENTO_PASSADO',
+            'HORARIO_OCUPADO',
+            'FORA_FUNCIONAMENTO',
+          ].contains(erro.codigo)) {
+        if (erro.codigo != 'AGENDAMENTO_PASSADO') {
+          await AppScope.read(context).atualizar();
+        }
+        if (!mounted) return;
         setState(() => _erroHorario = erro.message.toString());
         return;
       }
@@ -228,6 +266,19 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
         '${_data.month.toString().padLeft(2, '0')}/'
         '${_data.year}';
 
+    final repo = AppScope.of(context);
+    final duracao = duracaoAgendamento(
+      repo.configuracaoAgenda,
+      _servico,
+      widget.agendamento,
+    );
+    final horarioAtual = horarioComponente(_dataHora);
+    final opcoesHorario = _horariosDisponiveis();
+    if (_erroDoHorario(_dataHora) == null &&
+        !opcoesHorario.contains(horarioAtual)) {
+      opcoesHorario.add(horarioAtual);
+      opcoesHorario.sort();
+    }
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -268,6 +319,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _servico,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Serviço',
                       border: OutlineInputBorder(),
@@ -276,22 +328,32 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                         .map(
                           (servico) => DropdownMenuItem(
                             value: servico,
-                            child: Text(servico),
+                            child: Text(
+                              servico,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         )
                         .toList(),
                     onChanged: (valor) {
                       if (valor != null) {
-                        setState(() => _servico = valor);
+                        setState(() {
+                          _servico = valor;
+                          _ajustarHorario();
+                          if (_tentouSalvar) _validarHorario();
+                        });
                       }
                     },
                   ),
                   const SizedBox(height: 16),
-                  Row(
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 4,
                     children: [
-                      Expanded(
-                        child: Text('Data: $dataFormatada'),
-                      ),
+                      Text('Data: $dataFormatada'),
                       TextButton(
                         style: TextButton.styleFrom(
                           minimumSize: const Size(120, 48),
@@ -301,33 +363,51 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Horário: ${_horario.format(context)}',
-                        ),
-                      ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(120, 48),
-                        ),
-                        onPressed: _escolherHorario,
-                        child: const Text('Escolher horário'),
-                      ),
-                    ],
-                  ),
-                  if (_erroHorario != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        _erroHorario!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<DateTime>(
+                    key: ValueKey(
+                      'horarios_${_data.year}-${_data.month}-${_data.day}_${_servico}_${_horario.hour}:${_horario.minute}',
                     ),
+                    initialValue: opcoesHorario.contains(horarioAtual)
+                        ? horarioAtual
+                        : null,
+                    isExpanded: true,
+                    menuMaxHeight: 300,
+                    decoration: InputDecoration(
+                      labelText: 'Horário disponível',
+                      border: const OutlineInputBorder(),
+                      errorText: _erroHorario,
+                      helperText: opcoesHorario.isEmpty
+                          ? 'Nenhum horário disponível nesta data.'
+                          : null,
+                    ),
+                    items: [
+                      for (final horario in opcoesHorario)
+                        DropdownMenuItem(
+                          value: horario,
+                          child: Text(
+                            '${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute)} – ${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute + duracao)}',
+                          ),
+                        ),
+                    ],
+                    onChanged: _salvando
+                        ? null
+                        : (valor) {
+                            if (valor != null) {
+                              setState(() {
+                                _horario = TimeOfDay.fromDateTime(valor);
+                                if (_tentouSalvar) _validarHorario();
+                              });
+                            }
+                          },
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: _salvando ? null : _escolherHorario,
+                      child: const Text('Escolher horário'),
+                    ),
+                  ),
                   const SizedBox(height: 24),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(

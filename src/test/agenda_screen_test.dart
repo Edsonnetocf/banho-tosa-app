@@ -1,3 +1,5 @@
+import 'package:petshop_app/models/configuracao_agenda.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -27,6 +29,15 @@ class CenarioAgenda {
   DateTime agora = DateTime(2030, 5, 20, 10, 0, 30);
   bool conectado = true;
   bool falharExclusao = false;
+  bool falharStatus = false;
+  bool avisarDuplicidadePet = false;
+  bool adicionarPetConcorrente = false;
+  Map<String, Object?> config = const ConfiguracaoAgenda().toMap();
+  Map<String, Object?> estado() => {
+    'clientes': clientes,
+    'agendamentos': agendamentos,
+    'configuracao_agenda': config,
+  };
   final gravacoes = <http.Request>[];
   late final AppRepository repo;
   final captura = GlobalKey();
@@ -100,6 +111,50 @@ class CenarioAgenda {
           if (!conectado) throw http.ClientException('Sem rede');
           if (r.method != 'GET') {
             gravacoes.add(r);
+            if (r.method == 'PATCH') {
+              if (falharStatus) {
+                return json({
+                  'mensagem': 'Horário ocupado.',
+                  'codigo': 'HORARIO_OCUPADO',
+                }, 409);
+              }
+              final id = int.parse(
+                r.url.pathSegments[r.url.pathSegments.length - 2],
+              );
+              final dados = jsonDecode(r.body) as Map;
+              agendamentos.firstWhere((a) => a['id'] == id)['status'] =
+                  dados['status'];
+              return json(estado());
+            }
+            if (r.url.pathSegments.last == 'configuracao-agenda') {
+              config = Map<String, Object?>.from(jsonDecode(r.body) as Map);
+              return json(estado());
+            }
+            if (r.url.pathSegments.last == 'pets') {
+              final dados = Map<String, Object?>.from(
+                jsonDecode(r.body) as Map,
+              );
+              if (avisarDuplicidadePet &&
+                  dados['confirmar_duplicado'] != true) {
+                return json({
+                  'mensagem': 'Cadastro duplicado.',
+                  'codigo': 'CADASTRO_DUPLICADO',
+                }, 409);
+              }
+              clientes.first['pets'] = <Object?>[
+                ...clientes.first['pets'] as List,
+                {...dados, 'id': 42, 'cliente_id': 1},
+              ];
+              if (adicionarPetConcorrente) {
+                clientes.first['pets'] = <Object?>[
+                  ...clientes.first['pets'] as List,
+                  {...dados, 'id': 43, 'cliente_id': 1},
+                ];
+              }
+              return json(estado(), 201, {
+                'location': '/api/clientes/1/pets/42',
+              });
+            }
             final id = int.tryParse(r.url.pathSegments.last);
             if (r.method == 'DELETE') {
               if (falharExclusao) {
@@ -110,24 +165,39 @@ class CenarioAgenda {
               final dados = jsonDecode(r.body) as Map<String, dynamic>;
               final petId = dados['pet_id'] as int;
               final novoId = id ?? 10;
+              final anterior = agendamentos
+                  .where((a) => a['id'] == novoId)
+                  .firstOrNull;
               agendamentos.removeWhere((a) => a['id'] == novoId);
               agendamentos.add({
                 ...dados,
                 'id': novoId,
+                'status': anterior == null
+                    ? 'agendado'
+                    : anterior['status'] ?? 'agendado',
+                'duracao_minutos':
+                    anterior != null && anterior['servico'] == dados['servico']
+                    ? (anterior['duracao_minutos'] ??
+                          (dados['servico'] == 'Banho e Tosa' ? 120 : 60))
+                    : (config['duracoes'] as Map)[dados['servico']],
                 'pet_nome': petId == 1 ? 'Rex' : 'Luna',
                 'cliente_nome': 'Ana Maria',
               });
             }
           }
-          return json({'clientes': clientes, 'agendamentos': agendamentos});
+          return json(estado());
         }),
       ),
     );
   }
-  http.Response json(Object dados, [int status = 200]) => http.Response(
+  http.Response json(
+    Object dados, [
+    int status = 200,
+    Map<String, String> cabecalhos = const {},
+  ]) => http.Response(
     jsonEncode(dados),
     status,
-    headers: {'content-type': 'application/json; charset=utf-8'},
+    headers: {'content-type': 'application/json; charset=utf-8', ...cabecalhos},
   );
 
   Future<void> abrir(

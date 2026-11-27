@@ -7,6 +7,7 @@ class ClienteCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onEditar;
   final VoidCallback? onExcluir;
+  final VoidCallback? onAdicionarPet;
 
   const ClienteCard({
     super.key,
@@ -14,6 +15,7 @@ class ClienteCard extends StatelessWidget {
     required this.onTap,
     this.onEditar,
     this.onExcluir,
+    this.onAdicionarPet,
   });
 
   @override
@@ -27,35 +29,48 @@ class ClienteCard extends StatelessWidget {
         ),
         title: Text(cliente.nome),
         subtitle: Text(
-          '${cliente.telefone} • ${cliente.pets.length} pet(s)',
+          [
+            if (cliente.telefone.isNotEmpty) cliente.telefone,
+            '${cliente.pets.length} ${cliente.pets.length == 1 ? 'pet' : 'pets'}',
+          ].join(' • '),
         ),
-        trailing: onEditar == null && onExcluir == null
+        trailing:
+            onEditar == null && onExcluir == null && onAdicionarPet == null
             ? const Icon(Icons.chevron_right)
             : PopupMenuButton<String>(
                 tooltip: 'Opções do cliente',
                 onSelected: (opcao) {
-                  if (opcao == 'editar') {
+                  if (opcao == 'adicionar_pet') {
+                    onAdicionarPet?.call();
+                  } else if (opcao == 'editar') {
                     onEditar?.call();
                   } else if (opcao == 'excluir') {
                     onExcluir?.call();
                   }
                 },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: 'editar',
-                    child: Text('Editar'),
-                  ),
-                  PopupMenuItem(
-                    value: 'excluir',
-                    child: Text('Excluir'),
-                  ),
+                itemBuilder: (context) => [
+                  if (onAdicionarPet != null)
+                    const PopupMenuItem(
+                      value: 'adicionar_pet',
+                      child: Text('Adicionar pet'),
+                    ),
+                  if (onEditar != null)
+                    const PopupMenuItem(
+                      value: 'editar',
+                      child: Text('Editar'),
+                    ),
+                  if (onExcluir != null)
+                    const PopupMenuItem(
+                      value: 'excluir',
+                      child: Text('Excluir'),
+                    ),
                 ],
               ),
         onTap: onTap,
       ),
     );
 
-    if (onEditar == null && onExcluir == null) {
+    if (onEditar == null && onExcluir == null && onAdicionarPet == null) {
       return MergeSemantics(child: card);
     }
 

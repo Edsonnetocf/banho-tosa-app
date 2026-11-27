@@ -1,3 +1,4 @@
+import { configuracaoPadrao } from '../src/agenda.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { describe, test, beforeEach, afterEach } from 'node:test';
@@ -121,7 +122,7 @@ describe('API HTTP com SQLite', { concurrency: false }, () => {
   });
   test('health e estado vazio', async () => {
     assert.equal((await req('GET', '/health')).body.status, 'ok');
-    assert.deepEqual((await req('GET', '/estado')).body, { clientes: [], agendamentos: [] });
+    assert.deepEqual((await req('GET', '/estado')).body, { clientes: [], agendamentos: [], configuracao_agenda: configuracaoPadrao });
   });
   test('CRUD cliente/pet e exclusão em cascata', async () => {
     const c = await cliente();

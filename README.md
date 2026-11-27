@@ -116,11 +116,27 @@ A aba Agenda abre na semana do dia atual do relógio comercial da API, com os se
 
 Um ponto marca os dias com agendamentos; toque em uma data para ver seus atendimentos em ordem de horário. **Hoje** retorna à data atual. O dia escolhido e a visão aberta são mantidos ao alternar entre Agenda e Clientes.
 
-Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, horário, serviço, espécie, raça e porte. **Editar** abre o formulário existente; **Excluir** pede confirmação. Essas ações exigem conexão, enquanto o calendário, as fotos e as fichas continuam disponíveis para consulta com os dados locais já carregados.
+Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, início e término, duração, serviço, espécie, raça e porte. O status aparece no cartão e pode ser alterado na ficha: **Agendado**, **Em atendimento**, **Concluído** ou **Cancelado**. Cancelar pede confirmação, mantém o registro no histórico e libera seu intervalo; reativar um cancelado exige que o intervalo esteja livre. **Editar** abre o formulário; **Excluir** pede confirmação e remove o registro. As alterações exigem conexão; a consulta usa os dados locais já carregados quando offline.
 
-**Novo Agendamento** utiliza o dia selecionado. Para hoje, sugere o próximo minuto; para um dia futuro, começa às 09:00, permitindo alterar o horário. Dias passados ficam disponíveis para consulta e edição do histórico. Tentar criar um atendimento neles mostra uma orientação para escolher uma data futura. Após salvar, a agenda acompanha o dia informado, inclusive quando a data foi alterada no formulário.
+**Novo Agendamento** utiliza o dia selecionado e oferece horários livres com início e término. O serviço precisa caber no expediente e não sobrepor outro atendimento, mesmo quando começam em minutos diferentes. Um atendimento pode começar exatamente quando o anterior termina. O seletor sugere inícios a cada 15 minutos; **Escolher horário** permite informar outro minuto, sujeito às mesmas regras. Para hoje, tenta o próximo minuto; para outro dia, tenta 09:00 e, se necessário, sugere o primeiro horário livre. Após salvar, a agenda acompanha a data informada. Dias passados continuam disponíveis para consulta e edição; novos agendamentos no passado são recusados.
 
 As marcações e a lista são atualizadas após criar, editar, excluir ou usar **⋮ → Atualizar dados**. Não há uma consulta à API por clique em cada data. Os menus de atualização e importação permanecem disponíveis.
+
+## Funcionamento e duração
+
+Em **⋮ → Configurar agenda**, ajuste os dias de funcionamento, abertura, fechamento e duração de cada serviço. Os valores iniciais são segunda a sábado, das **08:00 às 18:00**, com **Banho: 60 min**, **Tosa: 60 min** e **Banho e Tosa: 120 min**. O mesmo expediente se aplica aos dias escolhidos; a capacidade é de um atendimento por vez.
+
+A configuração fica no servidor e no cache local. A duração é registrada em cada agendamento: alterações nas configurações afetam novos agendamentos e edições que trocam o serviço. Os demais mantêm a duração registrada. Atualizar as configurações não remarca os atendimentos existentes.
+
+Ao reiniciar a API com esta versão, a migração do SQLite ocorre em uma transação, preservando clientes, pets, IDs, horários e recibos de importação. Registros antigos recebem status **Agendado** e duração inicial de 60 min, ou 120 min para Banho e Tosa. Horários legados fora do expediente permanecem consultáveis e podem ser mantidos nas edições que não alteram a data nem o serviço. O cache antigo também continua legível.
+
+## Clientes, novos pets e histórico
+
+A busca de clientes considera o **nome do tutor ou telefone**. Ignora acentos e maiúsculas no nome e a máscara do telefone; por exemplo, `joao`, `62999991234` e `99999-1234`.
+
+Para vincular outro animal ao mesmo tutor, use **⋮ no cartão do cliente → Adicionar pet**, ou **Adicionar outro pet** na ficha de um pet desse cliente. Preencha somente os dados do novo animal e, se desejar, sua foto. Nome e telefone do tutor não são reenviados nem alterados. As validações e a confirmação de possível duplicidade também valem para esse fluxo. Todos os pets ficam disponíveis no formulário de agendamento.
+
+Na ficha do pet, **Histórico de Atendimentos** lista os horários passados e os registros concluídos ou cancelados, do mais recente para o mais antigo. Toque em um item para consultar a ficha e suas ações. O histórico reflete alterações feitas pela Agenda e permanece disponível para consulta offline.
 
 ## Validações do cadastro e da agenda
 
@@ -132,7 +148,7 @@ Ao coincidir telefone e nome do pet com outro cadastro, a API informa possível 
 
 Os erros aparecem sob os campos ao tentar salvar, e a tela rola até o primeiro erro. As regras também são aplicadas na API. Registros existentes não são reescritos automaticamente; ao editar, dados inválidos precisam ser corrigidos antes de salvar. As validações de texto também se aplicam à importação, que é recusada por inteiro se algum dado do lote for inválido.
 
-Novos agendamentos exigem data e horário que ainda não passaram. O seletor de data de novos agendamentos começa no dia atual. O horário inicial é o próximo minuto para hoje e 09:00 para outro dia escolhido na agenda. O app usa o relógio comercial informado pela API, no fuso `America/Sao_Paulo`, para manter a mesma referência mesmo se o emulador estiver em outro fuso. A API confere novamente ao receber o pedido. A edição de agendamentos antigos e a importação de horários históricos continuam permitidas.
+Novos agendamentos exigem data e horário que ainda não passaram. O seletor de data de novos agendamentos começa no dia atual. O horário inicial usa uma opção livre no expediente, considerando a duração do serviço. O app usa o relógio comercial informado pela API, no fuso `America/Sao_Paulo`, para manter a mesma referência mesmo se o emulador estiver em outro fuso. A API confere novamente ao receber o pedido. A edição de agendamentos antigos e a importação de horários históricos continuam permitidas.
 
 Para conferir as novas regras, reinicie a API e o app. Tente salvar nomes `1`, telefone `11111111111` e raça `123`; depois corrija os dados. Cadastre duas vezes o mesmo telefone com o mesmo nome de pet e experimente as duas opções do aviso. Na agenda, confira a rejeição de um horário que passou durante o preenchimento e a edição de um registro antigo.
 
@@ -184,11 +200,12 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 ## Funcionalidades
 
 - Splash, navegação por abas e formulários por pilha.
-- Busca de clientes e lista/grid adaptável.
-- Cadastro e edição de cliente e pet em uma transação.
-- Consulta dos detalhes dos pets.
+- Busca de clientes por nome ou telefone e lista/grid adaptável.
+- Cadastro e edição de cliente e pet em uma transação, com inclusão de outros pets no mesmo tutor.
+- Consulta dos detalhes e histórico de atendimentos dos pets.
 - Foto opcional do pet pela galeria, com troca, remoção e atualização compartilhada nos detalhes e na Agenda.
-- Agenda semanal compacta com calendário mensal expansível, marcação dos dias ocupados, lista diária por horário, ficha de detalhes e CRUD de agendamentos com prevenção de conflito de horário.
+- Agenda semanal compacta com calendário mensal expansível, lista diária, status dos atendimentos, horários disponíveis e prevenção de sobreposição por duração.
+- Configuração compartilhada do expediente e duração dos serviços, preservando a duração dos atendimentos existentes.
 - Exclusão de clientes sem agendamentos, com remoção dos pets em cascata.
 - Feedback de carregamento, sucesso, erro e confirmação de exclusão.
 - Cache SQLite para consulta offline, com diagnóstico da conexão e da última atualização nos logs de desenvolvimento.
@@ -200,9 +217,8 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - O alvo validado é Android. Não foi adicionada persistência específica para Web, Windows ou iOS.
 - As gravações exigem conexão com a API. O cache pode estar desatualizado e é separado por endereço do backend.
 - Sem autenticação e sem separação por usuário; a API é uma primeira versão acadêmica para ambiente de desenvolvimento.
-- O formulário edita um pet por vez. A edição pela lista de clientes abre o primeiro pet; para editar outro, escolha-o nos detalhes e toque em **Editar pet**. Não existe cadastro de vários pets em um único formulário.
-- Um horário representa um único atendimento, sem cálculo de duração ou capacidade por funcionário.
-- Histórico de atendimentos concluídos ainda não implementado.
+- Cada formulário cadastra ou edita um pet. Para cadastrar outros animais no mesmo tutor, use **Adicionar pet**. Para editar outro pet, escolha-o nos detalhes e toque em **Editar pet**.
+- O expediente é um intervalo contínuo nos dias escolhidos, sem pausa de almoço, feriados ou capacidade por funcionário.
 - Desinstalar o app ou limpar seu armazenamento remove o cache e a identidade de importação. Não repita a importação após esse procedimento sem verificar os dados no servidor.
 - O arquivo SQLite não possui criptografia adicional implementada pela aplicação.
 

@@ -15,6 +15,7 @@ import '../widgets/campo_raca.dart';
 class ClienteFormScreen extends StatefulWidget {
   final Cliente? cliente;
   final Pet? pet;
+  final bool adicionarPet;
   final RacasRepository? racasRepository;
   final RacasRepository? racasGatosRepository;
 
@@ -22,9 +23,10 @@ class ClienteFormScreen extends StatefulWidget {
     super.key,
     this.cliente,
     this.pet,
+    this.adicionarPet = false,
     this.racasRepository,
     this.racasGatosRepository,
-  });
+  }) : assert(!adicionarPet || cliente != null);
 
   @override
   State<ClienteFormScreen> createState() => _ClienteFormScreenState();
@@ -37,7 +39,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   bool _escolhendoFoto = false;
   bool _fotoAlterada = false;
   String? _fotoRascunho;
-  Pet? get _pet => widget.pet ?? widget.cliente?.pets.firstOrNull;
+  Pet? get _pet => widget.adicionarPet
+      ? null
+      : widget.pet ?? widget.cliente?.pets.firstOrNull;
 
   final _formKey = GlobalKey<FormState>();
   final _grupoNomeCliente = GlobalKey();
@@ -52,7 +56,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   String _especie = 'Cachorro';
   String _porte = 'Médio';
 
-  bool get _editando => widget.cliente != null;
+  bool get _editando => widget.cliente != null && !widget.adicionarPet;
 
   @override
   void initState() {
@@ -154,17 +158,26 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       final cliente = widget.cliente;
 
       final repo = AppScope.read(context);
-      Future<int?> enviar(bool confirmado) => repo.salvarClienteComPet(
-        clienteId: cliente?.id,
-        petId: _pet?.id,
-        nomeCliente: _nomeClienteController.text.trim(),
-        telefone: _telefoneController.text.trim(),
-        nomePet: _nomePetController.text.trim(),
-        especie: _especie,
-        raca: _racaController.text.trim(),
-        porte: _porte,
-        confirmarDuplicado: confirmado,
-      );
+      Future<int?> enviar(bool confirmado) => widget.adicionarPet
+          ? repo.adicionarPet(
+              clienteId: cliente!.id!,
+              nomePet: _nomePetController.text,
+              especie: _especie,
+              raca: _racaController.text,
+              porte: _porte,
+              confirmarDuplicado: confirmado,
+            )
+          : repo.salvarClienteComPet(
+              clienteId: cliente?.id,
+              petId: _pet?.id,
+              nomeCliente: _nomeClienteController.text.trim(),
+              telefone: _telefoneController.text.trim(),
+              nomePet: _nomePetController.text.trim(),
+              especie: _especie,
+              raca: _racaController.text.trim(),
+              porte: _porte,
+              confirmarDuplicado: confirmado,
+            );
       int? petIdSalvo;
       try {
         petIdSalvo = await enviar(false);
@@ -226,7 +239,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
         SnackBar(
           content: Text(
             avisoFoto ??
-                (_editando
+                (widget.adicionarPet
+                    ? 'Pet adicionado com sucesso!'
+                    : _editando
                     ? 'Cadastro atualizado com sucesso!'
                     : 'Cliente e pet cadastrados com sucesso!'),
           ),
@@ -261,7 +276,11 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            _editando ? 'Editar Cliente e Pet' : 'Novo Cliente e Pet',
+            widget.adicionarPet
+                ? 'Adicionar pet'
+                : _editando
+                ? 'Editar Cliente e Pet'
+                : 'Novo Cliente e Pet',
           ),
         ),
         body: AbsorbPointer(
@@ -276,41 +295,52 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Dados do Cliente',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  KeyedSubtree(
-                    key: _grupoNomeCliente,
-                    child: TextFormField(
-                      key: const ValueKey('nome_cliente'),
-                      controller: _nomeClienteController,
-                      maxLength: 120,
-                      decoration: const InputDecoration(
-                        labelText: 'Nome do cliente',
-                        border: OutlineInputBorder(),
-                      ),
-                      validator: validarNomeCliente,
+                  if (widget.adicionarPet) ...[
+                    Text(
+                      'Tutor(a): ${widget.cliente!.nome}',
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  KeyedSubtree(
-                    key: _grupoTelefone,
-                    child: TextFormField(
-                      key: const ValueKey('telefone'),
-                      controller: _telefoneController,
-                      maxLength: 25,
-                      validator: validarTelefone,
-                      inputFormatters: [TelefoneInputFormatter()],
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(
-                        labelText: 'Telefone',
-                        border: OutlineInputBorder(),
+                    const SizedBox(height: 16),
+                  ] else ...[
+                    const Text(
+                      'Dados do Cliente',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                  ),
-                  const Divider(height: 32),
+                    const SizedBox(height: 8),
+                    KeyedSubtree(
+                      key: _grupoNomeCliente,
+                      child: TextFormField(
+                        key: const ValueKey('nome_cliente'),
+                        controller: _nomeClienteController,
+                        maxLength: 120,
+                        decoration: const InputDecoration(
+                          labelText: 'Nome do cliente',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: validarNomeCliente,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    KeyedSubtree(
+                      key: _grupoTelefone,
+                      child: TextFormField(
+                        key: const ValueKey('telefone'),
+                        controller: _telefoneController,
+                        maxLength: 25,
+                        validator: validarTelefone,
+                        inputFormatters: [TelefoneInputFormatter()],
+                        keyboardType: TextInputType.phone,
+                        decoration: const InputDecoration(
+                          labelText: 'Telefone',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 32),
+                  ],
                   const Text(
                     'Dados do Pet',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),

@@ -1,3 +1,5 @@
+import '../utils/busca_clientes.dart';
+
 import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
@@ -22,6 +24,15 @@ class _ClientesScreenState extends State<ClientesScreen> {
       context,
       MaterialPageRoute<bool>(
         builder: (_) => ClienteFormScreen(cliente: cliente),
+      ),
+    );
+  }
+
+  Future<void> _adicionarPet(Cliente cliente) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => ClienteFormScreen(cliente: cliente, adicionarPet: true),
       ),
     );
   }
@@ -93,11 +104,12 @@ class _ClientesScreenState extends State<ClientesScreen> {
   Widget build(BuildContext context) {
     final repo = AppScope.of(context);
     final clientes = repo.clientes
-        .where((c) => c.nome.toLowerCase().contains(_busca.toLowerCase()))
+        .where((c) => clienteCorrespondeBusca(c, _busca))
         .toList();
     Widget card(Cliente c) => ClienteCard(
       cliente: c,
       onTap: () => _detalhes(c),
+      onAdicionarPet: repo.podeGravar ? () => _adicionarPet(c) : null,
       onEditar: repo.podeGravar ? () => _formulario(c) : null,
       onExcluir: repo.podeGravar ? () => _excluir(c) : null,
     );
@@ -109,7 +121,7 @@ class _ClientesScreenState extends State<ClientesScreen> {
             padding: const EdgeInsets.all(12),
             child: TextField(
               decoration: const InputDecoration(
-                labelText: 'Buscar cliente',
+                labelText: 'Buscar por nome ou telefone',
                 prefixIcon: Icon(Icons.search),
               ),
               onChanged: (v) => setState(() => _busca = v),

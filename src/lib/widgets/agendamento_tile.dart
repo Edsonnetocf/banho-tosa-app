@@ -1,3 +1,5 @@
+import 'status_agendamento_badge.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/agendamento.dart';
@@ -64,6 +66,8 @@ class AgendamentoTile extends StatelessWidget {
                                   .onSurfaceVariant,
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          StatusAgendamentoBadge(status: a.status),
                         ],
                       ),
                     ),
@@ -101,6 +105,8 @@ class AgendamentoTile extends StatelessWidget {
                                       .onSurfaceVariant,
                                 ),
                           ),
+                          const SizedBox(height: 6),
+                          StatusAgendamentoBadge(status: a.status),
                         ],
                       ),
                     ),

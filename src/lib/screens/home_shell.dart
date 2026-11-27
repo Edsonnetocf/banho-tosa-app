@@ -1,3 +1,5 @@
+import 'configuracao_agenda_screen.dart';
+
 import 'package:flutter/material.dart';
 
 import '../data/app_scope.dart';
@@ -91,11 +93,23 @@ class _HomeShellState extends State<HomeShell> {
       onSelected: (acao) async {
         if (acao == 'atualizar') {
           await repo.atualizar();
+        } else if (acao == 'configurar' && mounted) {
+          await Navigator.push(
+            context,
+            MaterialPageRoute<bool>(
+              builder: (_) => const ConfiguracaoAgendaScreen(),
+            ),
+          );
         } else if (acao == 'importar') {
           await _importar();
         }
       },
       itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'configurar',
+          enabled: repo.possuiDados && !repo.ocupado && !_importando,
+          child: const Text('Configurar agenda'),
+        ),
         PopupMenuItem(
           value: 'atualizar',
           enabled: !repo.ocupado && !_importando,

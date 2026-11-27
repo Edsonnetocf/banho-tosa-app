@@ -8,7 +8,7 @@ import '../models/agendamento.dart';
 import '../utils/dias_agenda.dart';
 import '../widgets/agendamento_tile.dart';
 import '../widgets/calendario_agenda.dart';
-import '../widgets/detalhes_agendamento.dart';
+import '../utils/abrir_agendamento.dart';
 import 'novo_agendamento_screen.dart';
 
 class AgendaScreen extends StatefulWidget {
@@ -111,56 +111,8 @@ class _AgendaScreenState extends State<AgendaScreen> {
   }
 
   Future<void> _detalhes(Agendamento agendamento) async {
-    final acao = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => DetalhesAgendamento(agendamentoId: agendamento.id!),
-    );
-    if (!mounted || acao == null) return;
-    final repo = AppScope.read(context);
-    final atual = repo.agendamentos
-        .where((a) => a.id == agendamento.id)
-        .firstOrNull;
-    if (atual == null || !repo.podeGravar) return;
-    if (acao == 'editar') await _formulario(atual);
-    if (acao == 'excluir' && mounted) await _excluir(atual);
-  }
-
-  Future<void> _excluir(Agendamento agendamento) async {
-    final repo = AppScope.read(context);
-    final confirmou = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Excluir agendamento'),
-        content: Text(
-          'Deseja excluir o agendamento de ${agendamento.petNome}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Excluir'),
-          ),
-        ],
-      ),
-    );
-    if (confirmou != true) return;
-    try {
-      await repo.excluirAgendamento(agendamento.id!);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Agendamento excluído com sucesso!')),
-      );
-    } catch (erro) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(erro.toString())));
-    }
+    final data = await abrirDetalhesAgendamento(context, agendamento);
+    if (mounted && data != null) _selecionar(data);
   }
 
   @override
