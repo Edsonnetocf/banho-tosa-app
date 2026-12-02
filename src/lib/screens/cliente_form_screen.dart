@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../widgets/confirmar_saida.dart';
 import '../widgets/acao_com_aviso.dart';
 import '../utils/contador_campo.dart';
+import '../utils/informacoes_pet.dart';
 import '../data/app_scope.dart';
 import '../data/api_client.dart';
 import '../utils/validacoes_cadastro.dart';
@@ -51,10 +52,14 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   final _grupoTelefone = GlobalKey();
   final _grupoNomePet = GlobalKey();
   final _grupoRaca = GlobalKey();
+  final _grupoCuidados = GlobalKey();
+  final _grupoPreferencias = GlobalKey();
   final _nomeClienteController = TextEditingController();
   final _telefoneController = TextEditingController();
   final _nomePetController = TextEditingController();
   final _racaController = TextEditingController();
+  final _cuidadosController = TextEditingController();
+  final _preferenciasController = TextEditingController();
 
   late final Object _dadosIniciais;
   String? _fotoOriginal;
@@ -63,6 +68,8 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
     _telefoneController.text,
     _nomePetController.text,
     _racaController.text,
+    _cuidadosController.text,
+    _preferenciasController.text,
     _especie,
     _porte,
     _fotoAlterada ? _fotoRascunho : _fotoOriginal,
@@ -92,6 +99,8 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       if (pet != null) {
         _nomePetController.text = pet.nome;
         _racaController.text = pet.raca;
+        _cuidadosController.text = pet.cuidados;
+        _preferenciasController.text = pet.preferencias;
         _especie = pet.especie;
         _porte = pet.porte;
       }
@@ -103,6 +112,8 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       _telefoneController,
       _nomePetController,
       _racaController,
+      _cuidadosController,
+      _preferenciasController,
     ]) {
       campo.addListener(_conferirAlteracoes);
     }
@@ -114,6 +125,8 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
     _telefoneController.dispose();
     _nomePetController.dispose();
     _racaController.dispose();
+    _cuidadosController.dispose();
+    _preferenciasController.dispose();
     super.dispose();
   }
 
@@ -163,6 +176,11 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
         (_grupoTelefone, validarTelefone(_telefoneController.text)),
         (_grupoNomePet, validarNomePet(_nomePetController.text)),
         (_grupoRaca, validarRaca(_racaController.text)),
+        (_grupoCuidados, validarInformacaoPet(_cuidadosController.text)),
+        (
+          _grupoPreferencias,
+          validarInformacaoPet(_preferenciasController.text),
+        ),
       ];
       final primeiro = campos.where((c) => c.$2 != null).firstOrNull;
       await WidgetsBinding.instance.endOfFrame;
@@ -193,6 +211,8 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
               especie: _especie,
               raca: _racaController.text,
               porte: _porte,
+              cuidados: _cuidadosController.text.trim(),
+              preferencias: _preferenciasController.text.trim(),
               confirmarDuplicado: confirmado,
             )
           : repo.salvarClienteComPet(
@@ -204,6 +224,8 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
               especie: _especie,
               raca: _racaController.text.trim(),
               porte: _porte,
+              cuidados: _cuidadosController.text.trim(),
+              preferencias: _preferenciasController.text.trim(),
               confirmarDuplicado: confirmado,
             );
       int? petIdSalvo;
@@ -292,6 +314,36 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
       }
     }
   }
+
+  Widget _campoInformacao({
+    required String titulo,
+    required String chave,
+    required TextEditingController controller,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      // O rótulo externo pode quebrar linha sem sobrepor a borda ou o texto
+      // quando o usuário amplia a fonte nas configurações do aparelho.
+      ExcludeSemantics(
+        child: Text(titulo, style: Theme.of(context).textTheme.labelLarge),
+      ),
+      const SizedBox(height: 8),
+      Semantics(
+        label: titulo,
+        child: TextFormField(
+          key: ValueKey(chave),
+          controller: controller,
+          minLines: 3,
+          maxLines: 6,
+          keyboardType: TextInputType.multiline,
+          maxLength: limiteInformacaoPet,
+          buildCounter: contadorProximoLimite,
+          validator: validarInformacaoPet,
+          decoration: const InputDecoration(),
+        ),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -423,6 +475,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _especie,
                     decoration: const InputDecoration(
                       labelText: 'Espécie',
@@ -459,6 +512,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     initialValue: _porte,
                     decoration: const InputDecoration(
                       labelText: 'Porte',
@@ -477,6 +531,29 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                         setState(() => _porte = valor);
                       }
                     },
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Informações do atendimento',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  KeyedSubtree(
+                    key: _grupoCuidados,
+                    child: _campoInformacao(
+                      titulo: 'Cuidados e restrições (opcional)',
+                      chave: 'cuidados_pet',
+                      controller: _cuidadosController,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  KeyedSubtree(
+                    key: _grupoPreferencias,
+                    child: _campoInformacao(
+                      titulo: 'Preferências e observações (opcional)',
+                      chave: 'preferencias_pet',
+                      controller: _preferenciasController,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   AcaoComAviso(

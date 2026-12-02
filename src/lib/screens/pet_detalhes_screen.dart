@@ -12,6 +12,7 @@ import '../data/app_scope.dart';
 import '../models/cliente.dart';
 import '../models/pet.dart';
 import '../widgets/foto_pet.dart';
+import '../widgets/informacao_pet.dart';
 import 'cliente_form_screen.dart';
 
 class PetDetalhesScreen extends StatelessWidget {
@@ -114,6 +115,23 @@ class PetDetalhesScreen extends StatelessWidget {
               );
             },
           ),
+          if (atual.cuidados.isNotEmpty || atual.preferencias.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Informações do atendimento',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            if (atual.cuidados.isNotEmpty)
+              InformacaoPet(
+                titulo: 'Cuidados e restrições',
+                texto: atual.cuidados,
+              ),
+            if (atual.preferencias.isNotEmpty)
+              InformacaoPet(
+                titulo: 'Preferências e observações',
+                texto: atual.preferencias,
+              ),
+          ],
           if (repo.podeGravar) ...[
             const SizedBox(height: 16),
             OutlinedButton.icon(

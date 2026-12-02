@@ -31,6 +31,8 @@ export function abrirBanco(caminho) {
       especie TEXT NOT NULL,
       raca TEXT NOT NULL,
       porte TEXT NOT NULL,
+      cuidados TEXT NOT NULL DEFAULT '',
+      preferencias TEXT NOT NULL DEFAULT '',
       FOREIGN KEY (cliente_id)
         REFERENCES clientes (id)
         ON DELETE CASCADE
@@ -48,6 +50,16 @@ export function abrirBanco(caminho) {
         ON DELETE RESTRICT
     );
   `);
+
+  // Acrescenta informações do pet sem recriar registros nem seus vínculos.
+  executarTransacao(db, () => {
+    const colunas = db.prepare('PRAGMA table_info(pets)').all();
+    for (const campo of ['cuidados', 'preferencias']) {
+      if (!colunas.some(c => c.name === campo)) {
+        db.exec(`ALTER TABLE pets ADD COLUMN ${campo} TEXT NOT NULL DEFAULT ''`);
+      }
+    }
+  });
 
   // A tabela antiga tinha UNIQUE no início: é necessário recriá-la para
   // manter cancelamentos e permitir reutilizar o horário sem apagar o histórico.
@@ -101,7 +113,7 @@ export function listarClientes(db) {
   `).all();
 
   const pets = db.prepare(`
-    SELECT id, cliente_id, nome, especie, raca, porte
+    SELECT id, cliente_id, nome, especie, raca, porte, cuidados, preferencias
     FROM pets
     ORDER BY nome COLLATE NOCASE
   `).all();

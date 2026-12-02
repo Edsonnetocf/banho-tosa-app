@@ -33,8 +33,9 @@ export function registrarImportacao(app, db, ferramentas) {
         const clienteId = clientes.get(validarIdentificador(p.cliente_id));
         if (!clienteId) throw new ErroHttp(400, 'Pet sem cliente no lote de importação.');
         const pet = validarPet(p);
-        const novo = db.prepare(`INSERT INTO pets(cliente_id, nome, especie, raca, porte)
-          VALUES (?, ?, ?, ?, ?)`).run(clienteId, pet.nome, pet.especie, pet.raca, pet.porte);
+        const novo = db.prepare(`INSERT INTO pets(cliente_id, nome, especie, raca, porte, cuidados, preferencias)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`).run(clienteId, pet.nome, pet.especie, pet.raca, pet.porte,
+            pet.cuidados ?? '', pet.preferencias ?? '');
         pets.set(p.id, Number(novo.lastInsertRowid));
       }
       for (const a of dados.agendamentos) {

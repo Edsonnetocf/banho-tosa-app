@@ -90,6 +90,19 @@ function validarCliente(corpo) {
   return { nome, telefone: formatarTelefone(telefone) };
 }
 
+// Texto livre: preserva espaços internos, pontuação e quebras de linha.
+const caracteres = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
+function validarInformacaoPet(valor, campo) {
+  // Omitido é diferente de vazio nas atualizações feitas por versões antigas.
+  if (valor === undefined) return undefined;
+  if (typeof valor !== 'string') throw new ErroHttp(400, `${campo}: informe um texto.`);
+  const texto = valor.trim();
+  if (Array.from(caracteres.segment(texto)).length > 500) {
+    throw new ErroHttp(400, `${campo}: utilize no máximo 500 caracteres.`);
+  }
+  return texto;
+}
+
 function validarPet(corpo) {
   const pet = validarObjeto(corpo, "Pet");
   const nome = validarTexto(pet.nome, "Nome do pet");
@@ -102,6 +115,8 @@ function validarPet(corpo) {
     especie: validarOpcao(pet.especie, "Espécie", ["Cachorro", "Gato", "Outro"]),
     raca,
     porte: validarOpcao(pet.porte, "Porte", ["Pequeno", "Médio", "Grande"]),
+    cuidados: validarInformacaoPet(pet.cuidados, 'Cuidados e restrições'),
+    preferencias: validarInformacaoPet(pet.preferencias, 'Preferências e observações'),
   };
 }
 
@@ -262,8 +277,8 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       const cliente = db.prepare('SELECT telefone FROM clientes WHERE id = ?').get(clienteId);
       if (!cliente) throw new ErroHttp(404, 'Cliente não encontrado.');
       avisarDuplicado(db, { ...cliente, pet, confirmar_duplicado: corpo.confirmar_duplicado === true });
-      return Number(db.prepare('INSERT INTO pets(cliente_id, nome, especie, raca, porte) VALUES (?, ?, ?, ?, ?)')
-        .run(clienteId, pet.nome, pet.especie, pet.raca, pet.porte).lastInsertRowid);
+      return Number(db.prepare('INSERT INTO pets(cliente_id, nome, especie, raca, porte, cuidados, preferencias) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(clienteId, pet.nome, pet.especie, pet.raca, pet.porte, pet.cuidados ?? '', pet.preferencias ?? '').lastInsertRowid);
     });
     res.status(201).location(`/api/clientes/${clienteId}/pets/${petId}`).json(consultarEstado(db));
   });
@@ -312,15 +327,19 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
           nome,
           especie,
           raca,
-          porte
+          porte,
+          cuidados,
+          preferencias
         )
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `).run(
         novoClienteId,
         dados.pet.nome,
         dados.pet.especie,
         dados.pet.raca,
-        dados.pet.porte
+        dados.pet.porte,
+        dados.pet.cuidados ?? '',
+        dados.pet.preferencias ?? ''
       );
 
       return novoClienteId;
@@ -381,9 +400,10 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       );
 
       if (petId === null) {
-        db.prepare(`INSERT INTO pets(cliente_id, nome, especie, raca, porte)
-          VALUES (?, ?, ?, ?, ?)`).run(clienteId, dados.pet.nome,
-            dados.pet.especie, dados.pet.raca, dados.pet.porte);
+        db.prepare(`INSERT INTO pets(cliente_id, nome, especie, raca, porte, cuidados, preferencias)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`).run(clienteId, dados.pet.nome,
+            dados.pet.especie, dados.pet.raca, dados.pet.porte,
+            dados.pet.cuidados ?? '', dados.pet.preferencias ?? '');
       } else {
         db.prepare(`
           UPDATE pets
@@ -391,13 +411,17 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
             nome = ?,
             especie = ?,
             raca = ?,
-            porte = ?
+            porte = ?,
+            cuidados = COALESCE(?, cuidados),
+            preferencias = COALESCE(?, preferencias)
           WHERE id = ? AND cliente_id = ?
         `).run(
           dados.pet.nome,
           dados.pet.especie,
           dados.pet.raca,
           dados.pet.porte,
+          dados.pet.cuidados ?? null,
+          dados.pet.preferencias ?? null,
           petId,
           clienteId
         );

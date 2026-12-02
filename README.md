@@ -170,6 +170,16 @@ A raça continua opcional. Cachorros e gatos têm catálogos separados; para **O
 
 Os nomes em português são consultados no Wikidata e guardados em caches SQLite separados por espécie, por sete dias. A digitação filtra a lista local; não envia o texto digitado ao serviço. Um cache vencido continua utilizável enquanto a atualização é tentada. Sem sugestões ou com falha, o campo permanece livre, sem mensagens de status. A disponibilidade do Wikidata não altera a conexão com o backend do projeto.
 
+## Cuidados e preferências do pet
+
+No cadastro, na edição e em **Adicionar pet**, a seção **Informações do atendimento** possui dois campos opcionais: **Cuidados e restrições** e **Preferências e observações**. Cada campo aceita até 500 caracteres, em múltiplas linhas; o contador aparece a partir de 400. Acentos, pontuação e quebras de linha são preservados. Somente os espaços nas extremidades são removidos; texto composto apenas por espaços é salvo vazio. As alterações também participam da confirmação ao sair sem salvar.
+
+As informações são individuais por pet. A ficha do pet mostra somente os campos preenchidos; a ficha do agendamento consulta os **cuidados atuais** daquele pet, inclusive em registros antigos. Não há cópia histórica dessas informações por atendimento. Apagar o texto na edição e salvar remove a informação.
+
+Os dados ficam na API e no cache SQLite de consulta offline. Ao reiniciar o backend, a migração acrescenta as colunas sem recriar pets nem alterar IDs e relacionamentos. Pets antigos, caches anteriores e importações legadas sem esses campos continuam legíveis, com valores vazios. No JSON do pet, `cuidados` e `preferencias` são textos: na criação, omitir equivale a vazio; na atualização, omitir preserva o valor anterior e enviar `""` limpa o campo. Tipo e limite são validados também na API, contando caracteres visíveis como no formulário. Gravações continuam exigindo conexão.
+
+Para testar, preencha os dois campos com linhas diferentes, salve e reabra a edição. Adicione outro pet ao tutor e confira que os textos não são compartilhados. Verifique os cuidados na ficha do agendamento, apague um campo e salve; depois altere o outro e volte sem salvar para conferir a confirmação. Com dados já carregados, pare a API e atualize para conferir a consulta offline.
+
 ## Foto do pet
 
 No cadastro ou na edição, toque em **Adicionar foto**, escolha uma imagem da galeria e toque em **Salvar**. A foto é opcional. **Trocar foto** e **Remover foto** também só são aplicados ao salvar; voltar sem salvar preserva a foto anterior.
@@ -199,6 +209,14 @@ flutter test
 
 O teste `integration_test/fluxo_backend_test.dart` deve usar uma API com banco exclusivo e vazio, conforme [o procedimento documentado](docs/etapa-05.md#teste-de-integração-android). Ele não deve ser apontado para um servidor com dados de uso real.
 
+Para verificar o cache SQLite de cuidados e preferências no Android, execute em `src` (substitua o identificador do dispositivo quando necessário):
+
+```powershell
+flutter test integration_test/informacoes_pet_cache_test.dart -d emulator-5554
+```
+
+Esse teste usa API simulada e bancos temporários exclusivos. Confere cache antigo, edição, reabertura offline e limpeza dos campos, sem acessar o backend real. Depois dos testes de integração, execute `flutter run` novamente para abrir o aplicativo normal.
+
 Para conferir o autocomplete no Android e gerar uma captura, use um emulador de testes, dentro de `src`:
 
 ```powershell
@@ -213,6 +231,7 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - Busca de clientes por nome ou telefone e lista/grid adaptável.
 - Cadastro e edição de cliente e pet em uma transação, com inclusão de outros pets no mesmo tutor.
 - Consulta dos detalhes e histórico de atendimentos dos pets.
+- Cuidados e restrições e preferências e observações opcionais por pet, com consulta offline e cuidados atuais na ficha do agendamento.
 - Foto opcional do pet pela galeria, com troca, remoção e atualização compartilhada nos detalhes e na Agenda.
 - Agenda semanal compacta com calendário mensal expansível, lista diária, status dos atendimentos, horários disponíveis e prevenção de sobreposição por duração.
 - Configuração compartilhada do expediente e duração dos serviços, preservando a duração dos atendimentos existentes.

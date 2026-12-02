@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../data/app_scope.dart';
 import 'foto_pet.dart';
+import 'informacao_pet.dart';
 
 class DetalhesAgendamento extends StatelessWidget {
   final int agendamentoId;
@@ -182,6 +183,11 @@ class DetalhesAgendamento extends StatelessWidget {
                     pet.raca.trim().isEmpty ? 'Não informada' : pet.raca,
                   ),
                   detalhe('Porte', pet.porte),
+                  if (pet.cuidados.isNotEmpty)
+                    InformacaoPet(
+                      titulo: 'Cuidados e restrições',
+                      texto: pet.cuidados,
+                    ),
                 ],
                 const SizedBox(height: 20),
                 if (repo.podeGravar)

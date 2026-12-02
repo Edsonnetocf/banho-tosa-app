@@ -5,6 +5,8 @@ class Pet {
   final String especie;
   final String raca;
   final String porte;
+  final String cuidados;
+  final String preferencias;
 
   Pet({
     this.id,
@@ -13,6 +15,8 @@ class Pet {
     required this.especie,
     required this.raca,
     required this.porte,
+    this.cuidados = '',
+    this.preferencias = '',
   });
 
   factory Pet.fromMap(Map<String, Object?> map) {
@@ -23,6 +27,8 @@ class Pet {
       especie: map['especie'] as String,
       raca: map['raca'] as String,
       porte: map['porte'] as String,
+      cuidados: (map['cuidados'] as String? ?? '').trim(),
+      preferencias: (map['preferencias'] as String? ?? '').trim(),
     );
   }
 }

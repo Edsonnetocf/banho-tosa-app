@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../utils/app_log.dart';
 import '../utils/validacoes_cadastro.dart';
+import '../utils/informacoes_pet.dart';
 import '../models/cliente.dart';
 import '../models/pet.dart';
 import '../models/agendamento.dart';
@@ -204,6 +205,8 @@ class AppRepository extends ChangeNotifier {
     required String especie,
     required String raca,
     required String porte,
+    String? cuidados,
+    String? preferencias,
     bool confirmarDuplicado = false,
   }) async {
     nomeCliente = limparEspacos(nomeCliente);
@@ -215,6 +218,8 @@ class AppRepository extends ChangeNotifier {
       validarNomePet(nomePet),
       validarRaca(raca),
       validarTelefone(telefone),
+      validarInformacaoPet(cuidados),
+      validarInformacaoPet(preferencias),
     ].whereType<String>();
     if (invalidos.isNotEmpty) throw ApiException(invalidos.first);
     telefone = formatarTelefone(telefone);
@@ -231,6 +236,8 @@ class AppRepository extends ChangeNotifier {
           'especie': especie,
           'raca': raca,
           'porte': porte,
+          if (cuidados != null) 'cuidados': cuidados.trim(),
+          if (preferencias != null) 'preferencias': preferencias.trim(),
         },
       },
     );
@@ -256,11 +263,17 @@ class AppRepository extends ChangeNotifier {
     required String especie,
     required String raca,
     required String porte,
+    String? cuidados,
+    String? preferencias,
     bool confirmarDuplicado = false,
   }) async {
     nomePet = limparEspacos(nomePet);
     raca = limparEspacos(raca);
-    final erro = validarNomePet(nomePet) ?? validarRaca(raca);
+    final erro =
+        validarNomePet(nomePet) ??
+        validarRaca(raca) ??
+        validarInformacaoPet(cuidados) ??
+        validarInformacaoPet(preferencias);
     if (erro != null) throw ApiException(erro);
     final resposta = await _gravarResposta(
       'POST',
@@ -270,6 +283,8 @@ class AppRepository extends ChangeNotifier {
         'especie': especie,
         'raca': raca,
         'porte': porte,
+        if (cuidados != null) 'cuidados': cuidados.trim(),
+        if (preferencias != null) 'preferencias': preferencias.trim(),
         if (confirmarDuplicado) 'confirmar_duplicado': true,
       },
     );

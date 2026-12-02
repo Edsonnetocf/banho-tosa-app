@@ -141,18 +141,24 @@ test('migração preserva IDs, relações, horários, recibos e sequência; reab
     db.close(); db = abrirBanco(arquivo);
     const estado = consultarEstado(db);
     assert.equal(estado.clientes[0].id, 3); assert.equal(estado.clientes[0].pets[0].id, 5);
+    assert.equal(estado.clientes[0].pets[0].cuidados, '');
+    assert.equal(estado.clientes[0].pets[0].preferencias, '');
     assert.deepEqual(estado.agendamentos.map(a => a.id), [1, 2]);
     assert.deepEqual(estado.agendamentos.map(a => a.duracao_minutos), [120, 60]);
     assert.equal(estado.agendamentos[0].status, 'agendado');
     assert.equal(db.prepare('SELECT COUNT(*) n FROM importacoes').get().n, 1);
     assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
     db.prepare("UPDATE agendamentos SET status = 'cancelado' WHERE id = 1").run();
+    db.prepare('UPDATE pets SET cuidados = ?, preferencias = ? WHERE id = 5')
+      .run('Cuidado com as patas.\nEvitar perfume.', 'Tosa baixa.');
     const criado = db.prepare("INSERT INTO agendamentos(pet_id,data_hora,servico) VALUES (5,'2020-01-01T09:00:00.000','Banho')").run();
     assert.ok(Number(criado.lastInsertRowid) > 7);
     const config = { ...configuracaoPadrao, abertura: '07:00' };
     db.prepare('UPDATE configuracao_agenda SET dados = ?').run(JSON.stringify(config));
     db.close(); db = abrirBanco(arquivo);
     assert.equal(consultarEstado(db).agendamentos.length, 3);
+    assert.equal(consultarEstado(db).clientes[0].pets[0].cuidados, 'Cuidado com as patas.\nEvitar perfume.');
+    assert.equal(consultarEstado(db).clientes[0].pets[0].preferencias, 'Tosa baixa.');
     assert.deepEqual(consultarEstado(db).configuracao_agenda, config);
     assert.equal(db.prepare('SELECT status FROM agendamentos WHERE id = 1').get().status, 'cancelado');
   } finally { db.close(); rmSync(pasta, { recursive: true, force: true }); }
