@@ -110,6 +110,16 @@ Troque o IP pelo endereço real do computador e selecione o dispositivo indicado
 
 Para importar registros antigos, use **⋮ → Importar dados antigos**, na Agenda ou em Clientes. Consulte as condições e os limites na documentação da etapa.
 
+## Interface e usabilidade
+
+O nome exibido no Android é **Banho & Tosa**, com ícone de pata. Cores, campos, cartões e botões compartilham o mesmo tema. A abertura aguarda o carregamento dos dados e das fotos, sem a pausa fixa de dois segundos.
+
+Os contadores de caracteres aparecem somente a partir de 80% do limite, mantendo a validação e o limite dos campos. Os formulários de cliente/pet, agendamento e configuração da agenda pedem confirmação ao voltar com alterações não salvas. **Continuar editando** preserva o preenchimento; **Descartar** sai sem gravar. Voltar sem alterações não pede confirmação.
+
+Tocar em uma ação indisponível mostra uma explicação curta. Em consulta offline, o aviso oferece **Atualizar** para tentar restabelecer a conexão. Os detalhes técnicos continuam nos logs, sem faixa permanente de status. No menu, a atualização aparece primeiro e a importação de dados antigos fica separada das ações frequentes.
+
+Para conferir o nome e o ícone Android após essa mudança, encerre o `flutter run` com `q` e execute-o novamente. Isso atualiza o aplicativo instalado mantendo seus dados.
+
 ## Agenda semanal e mensal
 
 A aba Agenda abre na semana do dia atual do relógio comercial da API, com os sete dias em uma faixa compacta. Use as setas ou deslize para mudar a semana. **Abrir calendário** expande o mês; nessa visão, as setas e o deslize mudam o mês. Escolher uma data recolhe o calendário para a semana correspondente; **Recolher calendário** também retorna à visão compacta.

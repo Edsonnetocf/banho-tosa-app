@@ -1,3 +1,4 @@
+import 'theme/app_theme.dart';
 import 'data/app_repository.dart';
 import 'data/app_scope.dart';
 
@@ -23,24 +24,12 @@ class BanhoTosaApp extends StatelessWidget {
     return AppScope(
       repository: repository ?? AppRepository.instancia,
       child: MaterialApp(
-        title: 'Banho & Tosa App',
+        title: nomeAplicativo,
         locale: const Locale('pt', 'BR'),
         supportedLocales: const [Locale('pt', 'BR')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          primaryColor: const Color(0xFF0B6374),
-          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0B6374)),
-          useMaterial3: true,
-          textTheme: const TextTheme(
-            bodyMedium: TextStyle(fontSize: 16),
-            titleLarge: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-          inputDecorationTheme: const InputDecorationTheme(
-            border: OutlineInputBorder(),
-            filled: true,
-          ),
-        ),
+        theme: criarTema(),
         home: const SplashScreen(),
       ),
     );

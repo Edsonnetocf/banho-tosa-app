@@ -245,6 +245,10 @@ void main() {
       expect(c.repo.fotos.caminhoPara(11), '/privado/anterior.img');
       await tester.pageBack();
       await tester.pumpAndSettle();
+      expect(find.text('Descartar alterações?'), findsOneWidget);
+      await tester.tap(find.text('Descartar'));
+      await tester.pumpAndSettle();
+      expect(c.repo.fotos.caminhoPara(11), '/privado/anterior.img');
       expect(c.local.gravacoes, 0);
       expect(c.enviado, isNull);
       await tester.pumpWidget(const SizedBox());

@@ -1,3 +1,5 @@
+import '../widgets/acao_com_aviso.dart';
+
 import 'package:intl/intl.dart';
 
 import '../utils/abrir_agendamento.dart';
@@ -46,18 +48,22 @@ class PetDetalhesScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(atual.nome),
         actions: [
-          IconButton(
-            tooltip: 'Editar pet',
-            onPressed: repo.podeGravar
-                ? () => Navigator.push(
-                    context,
-                    MaterialPageRoute<bool>(
-                      builder: (_) =>
-                          ClienteFormScreen(cliente: tutor, pet: atual),
-                    ),
-                  )
-                : null,
-            icon: const Icon(Icons.edit_outlined),
+          AcaoComAviso(
+            motivo: motivoGravacaoIndisponivel(repo),
+            onAtualizar: repo.offline && !repo.ocupado ? repo.atualizar : null,
+            child: IconButton(
+              tooltip: 'Editar pet',
+              onPressed: repo.podeGravar
+                  ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute<bool>(
+                        builder: (_) =>
+                            ClienteFormScreen(cliente: tutor, pet: atual),
+                      ),
+                    )
+                  : null,
+              icon: const Icon(Icons.edit_outlined),
+            ),
           ),
         ],
       ),
@@ -123,9 +129,9 @@ class PetDetalhesScreen extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 24),
-          const Text(
+          Text(
             'Histórico de Atendimentos',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
           if (historico.isEmpty)
             const Padding(

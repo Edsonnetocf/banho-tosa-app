@@ -1,3 +1,5 @@
+import '../widgets/acao_com_aviso.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -217,11 +219,15 @@ class _AgendaScreenState extends State<AgendaScreen> {
           ),
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'fab_agenda',
-        icon: const Icon(Icons.add),
-        label: const Text('Novo Agendamento'),
-        onPressed: repo.podeGravar ? () => _formulario() : null,
+      floatingActionButton: AcaoComAviso(
+        motivo: motivoGravacaoIndisponivel(repo),
+        onAtualizar: repo.offline && !repo.ocupado ? repo.atualizar : null,
+        child: FloatingActionButton.extended(
+          heroTag: 'fab_agenda',
+          icon: const Icon(Icons.add),
+          label: const Text('Novo Agendamento'),
+          onPressed: repo.podeGravar ? () => _formulario() : null,
+        ),
       ),
     );
   }

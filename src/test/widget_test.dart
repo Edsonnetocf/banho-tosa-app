@@ -33,7 +33,7 @@ void main() {
     );
     await repo.iniciar();
     await tester.pumpWidget(BanhoTosaApp(repository: repo));
-    expect(find.text('Banho & Tosa App'), findsOneWidget);
+    expect(find.text('Banho & Tosa'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(find.text('Nenhum agendamento neste dia.'), findsOneWidget);

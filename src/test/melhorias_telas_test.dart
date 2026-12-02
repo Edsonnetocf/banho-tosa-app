@@ -281,6 +281,15 @@ void main() {
         await tocar(tester, find.text('Adicionar outro pet'));
         expect(tester.takeException(), isNull);
         await c.fotografar(tester, 'adicionar-pet-${largura.toInt()}');
+        await tester.enterText(find.byKey(const ValueKey('nome_pet')), 'Nina');
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Descartar alterações?'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await c.fotografar(tester, 'descartar-${largura.toInt()}');
+        await tocar(tester, find.text('Continuar editando'));
+        expect(find.byType(ClienteFormScreen), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       } finally {
         debugDisableShadows = sombras;

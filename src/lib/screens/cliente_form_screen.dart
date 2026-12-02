@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../widgets/confirmar_saida.dart';
+import '../widgets/acao_com_aviso.dart';
+import '../utils/contador_campo.dart';
 import '../data/app_scope.dart';
 import '../data/api_client.dart';
 import '../utils/validacoes_cadastro.dart';
@@ -53,6 +56,21 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
   final _nomePetController = TextEditingController();
   final _racaController = TextEditingController();
 
+  late final Object _dadosIniciais;
+  String? _fotoOriginal;
+  Object get _dadosAtuais => (
+    _nomeClienteController.text,
+    _telefoneController.text,
+    _nomePetController.text,
+    _racaController.text,
+    _especie,
+    _porte,
+    _fotoAlterada ? _fotoRascunho : _fotoOriginal,
+  );
+  void _conferirAlteracoes() {
+    if (mounted) setState(() {});
+  }
+
   String _especie = 'Cachorro';
   String _porte = 'Médio';
 
@@ -77,6 +95,16 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
         _especie = pet.especie;
         _porte = pet.porte;
       }
+    }
+    _fotoOriginal = AppScope.read(context).fotos.caminhoPara(_pet?.id ?? -1);
+    _dadosIniciais = _dadosAtuais;
+    for (final campo in [
+      _nomeClienteController,
+      _telefoneController,
+      _nomePetController,
+      _racaController,
+    ]) {
+      campo.addListener(_conferirAlteracoes);
     }
   }
 
@@ -271,8 +299,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
     final caminhoFoto = _fotoAlterada
         ? _fotoRascunho
         : repo.fotos.caminhoPara(_pet?.id ?? -1);
-    return PopScope(
-      canPop: !_salvando && !_escolhendoFoto,
+    return ConfirmarSaida(
+      alterado: _dadosAtuais != _dadosIniciais,
+      ocupado: _salvando || _escolhendoFoto,
       child: Scaffold(
         appBar: AppBar(
           title: Text(
@@ -302,12 +331,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                     ),
                     const SizedBox(height: 16),
                   ] else ...[
-                    const Text(
+                    Text(
                       'Dados do Cliente',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 8),
                     KeyedSubtree(
@@ -316,6 +342,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                         key: const ValueKey('nome_cliente'),
                         controller: _nomeClienteController,
                         maxLength: 120,
+                        buildCounter: contadorProximoLimite,
                         decoration: const InputDecoration(
                           labelText: 'Nome do cliente',
                           border: OutlineInputBorder(),
@@ -323,13 +350,14 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                         validator: validarNomeCliente,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     KeyedSubtree(
                       key: _grupoTelefone,
                       child: TextFormField(
                         key: const ValueKey('telefone'),
                         controller: _telefoneController,
                         maxLength: 25,
+                        buildCounter: contadorProximoLimite,
                         validator: validarTelefone,
                         inputFormatters: [TelefoneInputFormatter()],
                         keyboardType: TextInputType.phone,
@@ -341,9 +369,9 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                     ),
                     const Divider(height: 32),
                   ],
-                  const Text(
+                  Text(
                     'Dados do Pet',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -385,6 +413,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                       key: const ValueKey('nome_pet'),
                       controller: _nomePetController,
                       maxLength: 120,
+                      buildCounter: contadorProximoLimite,
                       decoration: const InputDecoration(
                         labelText: 'Nome do pet',
                         border: OutlineInputBorder(),
@@ -392,7 +421,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                       validator: validarNomePet,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _especie,
                     decoration: const InputDecoration(
@@ -413,7 +442,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                       }
                     },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   KeyedSubtree(
                     key: _grupoRaca,
                     child: CampoRaca(
@@ -428,7 +457,7 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                       sugerir: _especie == 'Cachorro' || _especie == 'Gato',
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _porte,
                     decoration: const InputDecoration(
@@ -450,27 +479,30 @@ class _ClienteFormScreenState extends State<ClienteFormScreen> {
                     },
                   ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: const Color(0xFF0B6374),
-                    ),
-                    onPressed: _salvando || _escolhendoFoto || !repo.podeGravar
-                        ? null
-                        : _salvar,
-                    child: _salvando && !_confirmandoDuplicado
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                  AcaoComAviso(
+                    motivo: _salvando || _escolhendoFoto
+                        ? 'Aguarde a operação em andamento.'
+                        : motivoGravacaoIndisponivel(repo),
+                    onAtualizar: repo.offline && !repo.ocupado
+                        ? repo.atualizar
+                        : null,
+                    child: ElevatedButton(
+                      onPressed:
+                          _salvando || _escolhendoFoto || !repo.podeGravar
+                          ? null
+                          : _salvar,
+                      child: _salvando && !_confirmandoDuplicado
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              _editando ? 'Salvar Alterações' : 'Salvar',
                             ),
-                          )
-                        : Text(
-                            _editando ? 'Salvar Alterações' : 'Salvar',
-                            style: const TextStyle(color: Colors.white),
-                          ),
+                    ),
                   ),
                 ],
               ),

@@ -106,15 +106,16 @@ class _HomeShellState extends State<HomeShell> {
       },
       itemBuilder: (_) => [
         PopupMenuItem(
-          value: 'configurar',
-          enabled: repo.possuiDados && !repo.ocupado && !_importando,
-          child: const Text('Configurar agenda'),
-        ),
-        PopupMenuItem(
           value: 'atualizar',
           enabled: !repo.ocupado && !_importando,
           child: const Text('Atualizar dados'),
         ),
+        PopupMenuItem(
+          value: 'configurar',
+          enabled: repo.possuiDados && !repo.ocupado && !_importando,
+          child: const Text('Configurar agenda'),
+        ),
+        const PopupMenuDivider(),
         PopupMenuItem(
           value: 'importar',
           enabled: repo.podeGravar && !_importando,

@@ -1,8 +1,9 @@
-import '../utils/horarios_agenda.dart';
-import '../models/configuracao_agenda.dart';
-
 import 'package:flutter/material.dart';
 
+import '../widgets/confirmar_saida.dart';
+import '../widgets/acao_com_aviso.dart';
+import '../utils/horarios_agenda.dart';
+import '../models/configuracao_agenda.dart';
 import '../data/app_scope.dart';
 import '../data/api_client.dart';
 import '../models/agendamento.dart';
@@ -39,6 +40,9 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
   late DateTime _data;
   late TimeOfDay _horario;
 
+  late final Object _dadosIniciais;
+  Object get _dadosAtuais => (_petSelecionado, _servico, _dataHora);
+
   bool get _editando => widget.agendamento != null;
 
   @override
@@ -72,6 +76,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     _horario = TimeOfDay.fromDateTime(_data);
     if (!_editando) _ajustarHorario();
     _carregarClientes();
+    _dadosIniciais = _dadosAtuais;
   }
 
   // Recupera os clientes e pets cadastrados.
@@ -279,166 +284,175 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
       opcoesHorario.add(horarioAtual);
       opcoesHorario.sort();
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _editando ? 'Editar Agendamento' : 'Novo Agendamento',
+    return ConfirmarSaida(
+      alterado: _dadosAtuais != _dadosIniciais,
+      ocupado: _salvando,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _editando ? 'Editar Agendamento' : 'Novo Agendamento',
+          ),
         ),
-      ),
-      body: _carregando
-          ? const Center(child: CircularProgressIndicator())
-          : _erro != null
-          ? Center(child: Text(_erro!))
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (opcoesPets.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 16),
-                      child: Text(
-                        'Nenhum pet cadastrado. '
-                        'Cadastre um cliente e seu pet antes de agendar.',
-                      ),
-                    ),
-                  DropdownButtonFormField<int>(
-                    initialValue: _petSelecionado,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Cliente / Pet',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: opcoesPets,
-                    onChanged: opcoesPets.isEmpty
-                        ? null
-                        : (valor) {
-                            setState(() => _petSelecionado = valor);
-                          },
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    initialValue: _servico,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Serviço',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: ['Banho', 'Tosa', 'Banho e Tosa']
-                        .map(
-                          (servico) => DropdownMenuItem(
-                            value: servico,
-                            child: Text(
-                              servico,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (valor) {
-                      if (valor != null) {
-                        setState(() {
-                          _servico = valor;
-                          _ajustarHorario();
-                          if (_tentouSalvar) _validarHorario();
-                        });
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 4,
-                    children: [
-                      Text('Data: $dataFormatada'),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(120, 48),
+        body: _carregando
+            ? const Center(child: CircularProgressIndicator())
+            : _erro != null
+            ? Center(child: Text(_erro!))
+            : SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (opcoesPets.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 16),
+                        child: Text(
+                          'Nenhum pet cadastrado. '
+                          'Cadastre um cliente e seu pet antes de agendar.',
                         ),
-                        onPressed: _escolherData,
-                        child: const Text('Escolher data'),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<DateTime>(
-                    key: ValueKey(
-                      'horarios_${_data.year}-${_data.month}-${_data.day}_${_servico}_${_horario.hour}:${_horario.minute}',
+                    DropdownButtonFormField<int>(
+                      initialValue: _petSelecionado,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Cliente / Pet',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: opcoesPets,
+                      onChanged: opcoesPets.isEmpty
+                          ? null
+                          : (valor) {
+                              setState(() => _petSelecionado = valor);
+                            },
                     ),
-                    initialValue: opcoesHorario.contains(horarioAtual)
-                        ? horarioAtual
-                        : null,
-                    isExpanded: true,
-                    menuMaxHeight: 300,
-                    decoration: InputDecoration(
-                      labelText: 'Horário disponível',
-                      border: const OutlineInputBorder(),
-                      errorText: _erroHorario,
-                      helperText: opcoesHorario.isEmpty
-                          ? 'Nenhum horário disponível nesta data.'
-                          : null,
-                    ),
-                    items: [
-                      for (final horario in opcoesHorario)
-                        DropdownMenuItem(
-                          value: horario,
-                          child: Text(
-                            '${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute)} – ${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute + duracao)}',
-                          ),
-                        ),
-                    ],
-                    onChanged: _salvando
-                        ? null
-                        : (valor) {
-                            if (valor != null) {
-                              setState(() {
-                                _horario = TimeOfDay.fromDateTime(valor);
-                                if (_tentouSalvar) _validarHorario();
-                              });
-                            }
-                          },
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: _salvando ? null : _escolherHorario,
-                      child: const Text('Escolher horário'),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      backgroundColor: const Color(0xFF0B6374),
-                    ),
-                    onPressed:
-                        _salvando ||
-                            !AppScope.of(context).podeGravar ||
-                            _petSelecionado == null
-                        ? null
-                        : _salvar,
-                    child: _salvando
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      initialValue: _servico,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Serviço',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: ['Banho', 'Tosa', 'Banho e Tosa']
+                          .map(
+                            (servico) => DropdownMenuItem(
+                              value: servico,
+                              child: Text(
+                                servico,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           )
-                        : Text(
-                            _editando
-                                ? 'Salvar Alterações'
-                                : 'Confirmar Agendamento',
-                            style: const TextStyle(color: Colors.white),
+                          .toList(),
+                      onChanged: (valor) {
+                        if (valor != null) {
+                          setState(() {
+                            _servico = valor;
+                            _ajustarHorario();
+                            if (_tentouSalvar) _validarHorario();
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 4,
+                      children: [
+                        Text('Data: $dataFormatada'),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(120, 48),
                           ),
-                  ),
-                ],
+                          onPressed: _escolherData,
+                          child: const Text('Escolher data'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<DateTime>(
+                      key: ValueKey(
+                        'horarios_${_data.year}-${_data.month}-${_data.day}_${_servico}_${_horario.hour}:${_horario.minute}',
+                      ),
+                      initialValue: opcoesHorario.contains(horarioAtual)
+                          ? horarioAtual
+                          : null,
+                      isExpanded: true,
+                      menuMaxHeight: 300,
+                      decoration: InputDecoration(
+                        labelText: 'Horário disponível',
+                        border: const OutlineInputBorder(),
+                        errorText: _erroHorario,
+                        helperText: opcoesHorario.isEmpty
+                            ? 'Nenhum horário disponível nesta data.'
+                            : null,
+                      ),
+                      items: [
+                        for (final horario in opcoesHorario)
+                          DropdownMenuItem(
+                            value: horario,
+                            child: Text(
+                              '${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute)} – ${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute + duracao)}',
+                            ),
+                          ),
+                      ],
+                      onChanged: _salvando
+                          ? null
+                          : (valor) {
+                              if (valor != null) {
+                                setState(() {
+                                  _horario = TimeOfDay.fromDateTime(valor);
+                                  if (_tentouSalvar) _validarHorario();
+                                });
+                              }
+                            },
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _salvando ? null : _escolherHorario,
+                        child: const Text('Escolher horário'),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    AcaoComAviso(
+                      motivo: _salvando
+                          ? 'Aguarde a operação em andamento.'
+                          : motivoGravacaoIndisponivel(repo) ??
+                                (_petSelecionado == null
+                                    ? 'Selecione um cliente e pet antes de confirmar o agendamento.'
+                                    : null),
+                      onAtualizar: repo.offline && !repo.ocupado
+                          ? repo.atualizar
+                          : null,
+                      child: ElevatedButton(
+                        onPressed:
+                            _salvando ||
+                                !AppScope.of(context).podeGravar ||
+                                _petSelecionado == null
+                            ? null
+                            : _salvar,
+                        child: _salvando
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(
+                                _editando
+                                    ? 'Salvar Alterações'
+                                    : 'Confirmar Agendamento',
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }

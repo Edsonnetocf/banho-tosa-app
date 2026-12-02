@@ -1,3 +1,5 @@
+import '../utils/contador_campo.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -94,6 +96,7 @@ class _CampoRacaState extends State<CampoRaca> {
     controller: controller,
     focusNode: focus,
     maxLength: 120,
+    buildCounter: contadorProximoLimite,
     validator: validarRaca,
     scrollPadding: const EdgeInsets.only(top: 24, bottom: 280),
     decoration: const InputDecoration(

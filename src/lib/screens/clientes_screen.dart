@@ -1,3 +1,4 @@
+import '../widgets/acao_com_aviso.dart';
 import '../utils/busca_clientes.dart';
 
 import 'package:flutter/material.dart';
@@ -150,11 +151,15 @@ class _ClientesScreenState extends State<ClientesScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: 'fab_clientes',
-        tooltip: 'Adicionar novo cliente',
-        onPressed: repo.podeGravar ? () => _formulario() : null,
-        child: const Icon(Icons.person_add),
+      floatingActionButton: AcaoComAviso(
+        motivo: motivoGravacaoIndisponivel(repo),
+        onAtualizar: repo.offline && !repo.ocupado ? repo.atualizar : null,
+        child: FloatingActionButton(
+          heroTag: 'fab_clientes',
+          tooltip: 'Adicionar novo cliente',
+          onPressed: repo.podeGravar ? () => _formulario() : null,
+          child: const Icon(Icons.person_add),
+        ),
       ),
     );
   }
