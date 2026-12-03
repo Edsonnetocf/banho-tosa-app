@@ -145,21 +145,23 @@ void main() {
     (tester) async {
       await c.abrir(tester);
       await c.detalhes(tester, 1);
-      await tocar(tester, find.byTooltip('Alterar status'));
+      await tocar(tester, find.byTooltip('Ações do atendimento'));
+      await tocar(tester, find.text('Corrigir status do histórico'));
       await tocar(tester, find.text('Em atendimento').last);
+      await tocar(tester, find.text('Confirmar correção'));
       expect(
         c.repo.agendamentos.firstWhere((a) => a.id == 1).status,
         StatusAgendamento.emAtendimento,
       );
-      await tocar(tester, find.byTooltip('Alterar status'));
-      await tocar(tester, find.text('Cancelado').last);
+      await tocar(tester, find.byTooltip('Ações do atendimento'));
+      await tocar(tester, find.text('Cancelar agendamento').last);
       await tocar(tester, find.text('Voltar'));
       expect(
         c.repo.agendamentos.firstWhere((a) => a.id == 1).status,
         StatusAgendamento.emAtendimento,
       );
-      await tocar(tester, find.byTooltip('Alterar status'));
-      await tocar(tester, find.text('Cancelado').last);
+      await tocar(tester, find.byTooltip('Ações do atendimento'));
+      await tocar(tester, find.text('Cancelar agendamento').last);
       await tocar(
         tester,
         find.widgetWithText(TextButton, 'Cancelar agendamento'),
@@ -188,7 +190,7 @@ void main() {
         tester,
         find.byKey(const ValueKey('historico_agendamento_1')),
       );
-      await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
+      await tocar(tester, find.widgetWithText(OutlinedButton, 'Editar'));
       expect(find.byType(NovoAgendamentoScreen), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
@@ -199,8 +201,10 @@ void main() {
     c.falharStatus = true;
     await c.abrir(tester);
     await c.detalhes(tester, 1);
-    await tocar(tester, find.byTooltip('Alterar status'));
+    await tocar(tester, find.byTooltip('Ações do atendimento'));
+    await tocar(tester, find.text('Corrigir status do histórico'));
     await tocar(tester, find.text('Concluído').last);
+    await tocar(tester, find.text('Confirmar correção'));
     expect(
       c.repo.agendamentos.firstWhere((a) => a.id == 1).status,
       StatusAgendamento.agendado,
@@ -258,7 +262,12 @@ void main() {
     );
     expect(find.text('Adicionar outro pet'), findsNothing);
     await tocar(tester, find.byKey(const ValueKey('historico_agendamento_1')));
-    expect(find.byTooltip('Alterar status'), findsNothing);
+    expect(
+      tester
+          .widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>))
+          .enabled,
+      isFalse,
+    );
     expect(c.gravacoes, isEmpty);
     await tester.pumpWidget(const SizedBox());
   });

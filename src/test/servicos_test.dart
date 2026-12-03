@@ -200,7 +200,7 @@ void main() {
       expect(menu.items!.map((i) => i.value), ['2', '3']);
       await tocar(tester, find.byType(BackButton));
       await c.detalhes(tester, 1);
-      await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
+      await tocar(tester, find.widgetWithText(OutlinedButton, 'Editar'));
       expect(find.text('Banho (inativo)'), findsOneWidget);
       await tocar(tester, find.text('Salvar Alterações'));
       expect(
@@ -227,7 +227,7 @@ void main() {
       await tester.pumpAndSettle();
       await c.detalhes(tester, 1);
       expect(find.text('R\$ 25,00'), findsOneWidget);
-      await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
+      await tocar(tester, find.widgetWithText(OutlinedButton, 'Editar'));
       expect(find.text('Preço previsto: R\$ 25,00'), findsOneWidget);
       expect(find.text('Banho'), findsOneWidget);
       await tocar(tester, find.text('Salvar Alterações'));
@@ -240,7 +240,7 @@ void main() {
         60,
       );
       await c.detalhes(tester, 1);
-      await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
+      await tocar(tester, find.widgetWithText(OutlinedButton, 'Editar'));
       await tocar(
         tester,
         find.widgetWithText(DropdownButtonFormField<String>, 'Serviço'),

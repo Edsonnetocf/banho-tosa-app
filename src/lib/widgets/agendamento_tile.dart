@@ -77,6 +77,11 @@ class AgendamentoTile extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           StatusAgendamentoBadge(status: a.status),
+                          if (a.aguardandoRetirada)
+                            Text(
+                              'Aguardando retirada',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                         ],
                       ),
                     ),
@@ -120,6 +125,11 @@ class AgendamentoTile extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           StatusAgendamentoBadge(status: a.status),
+                          if (a.aguardandoRetirada)
+                            Text(
+                              'Aguardando retirada',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                         ],
                       ),
                     ),

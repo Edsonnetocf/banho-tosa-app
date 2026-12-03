@@ -163,6 +163,45 @@ class CenarioAgenda {
               }
               return json(estado(), r.method == 'POST' ? 201 : 200);
             }
+            if (r.url.pathSegments.contains('atendimento')) {
+              final dados = jsonDecode(r.body) as Map;
+              final id = int.parse(r.url.pathSegments[2]);
+              final a = agendamentos.firstWhere((a) => a['id'] == id);
+              final marcas = Map<String, Object?>.from(
+                a['horarios_reais'] as Map? ?? {},
+              );
+              final evento = dados['evento'] as String;
+              if (r.url.pathSegments.last == 'desfazer') {
+                marcas.remove(evento);
+                a['status'] = {
+                  'chegada': 'agendado',
+                  'inicio': 'agendado',
+                  'conclusao': 'em_atendimento',
+                  'retirada': 'concluido',
+                }[evento];
+              } else if (!marcas.containsKey(evento)) {
+                marcas[evento] = {
+                  'instante_utc': DateTime.utc(
+                    agora.year,
+                    agora.month,
+                    agora.day,
+                    agora.hour + 3,
+                    agora.minute,
+                    agora.second,
+                  ).toIso8601String(),
+                  'horario_comercial': agora.toIso8601String(),
+                };
+                a['status'] = {
+                  'chegada': 'agendado',
+                  'inicio': 'em_atendimento',
+                  'conclusao': 'concluido',
+                  'retirada': 'concluido',
+                }[evento];
+              }
+              a['horarios_reais'] = marcas;
+              a['acompanhamento'] = true;
+              return json(estado());
+            }
             if (r.method == 'PATCH') {
               if (falharStatus) {
                 return json({
@@ -222,6 +261,9 @@ class CenarioAgenda {
                   .firstOrNull;
               agendamentos.removeWhere((a) => a['id'] == novoId);
               agendamentos.add({
+                ...?anterior,
+                'acompanhamento': anterior?['acompanhamento'] ?? true,
+                'observacoes': anterior?['observacoes'] ?? '',
                 ...dados,
                 'id': novoId,
                 'status': anterior == null
@@ -624,7 +666,9 @@ void main() {
     expect(find.byType(DetalhesAgendamento), findsOneWidget);
     expect(find.text('Poodle'), findsOneWidget);
     expect(find.text('Pequeno'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Editar'));
+    await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Editar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Editar'));
     await tester.pumpAndSettle();
     await c.novaData(tester, '4', proximoMes: true);
     await tester.tap(find.text('Salvar Alterações'));
@@ -647,6 +691,8 @@ void main() {
       await c.abrir(tester);
       Future<void> pedirExclusao() async {
         await c.detalhes(tester, 1);
+        await tester.ensureVisible(find.widgetWithText(TextButton, 'Excluir'));
+        await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(TextButton, 'Excluir'));
         await tester.pumpAndSettle();
       }
@@ -703,7 +749,7 @@ void main() {
       expect(c.repo.offline, isTrue);
       await c.detalhes(tester, 1);
       expect(find.text('Poodle'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Editar'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Editar'), findsNothing);
       expect(find.widgetWithText(TextButton, 'Excluir'), findsNothing);
       await tester.tap(find.byTooltip('Fechar detalhes'));
       await tester.pumpAndSettle();

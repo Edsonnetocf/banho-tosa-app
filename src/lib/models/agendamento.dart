@@ -1,4 +1,5 @@
 import 'status_agendamento.dart';
+import 'etapa_atendimento.dart';
 
 class Agendamento {
   final int? id;
@@ -13,6 +14,34 @@ class Agendamento {
   final String? profissionalNome;
   final StatusAgendamento status;
   final int duracaoMinutos;
+  final String observacoes;
+  final bool acompanhamento;
+  final Map<EtapaAtendimento, RegistroAtendimento> horariosReais;
+
+  bool get aguardandoRetirada =>
+      acompanhamento &&
+      status == StatusAgendamento.concluido &&
+      horariosReais.containsKey(EtapaAtendimento.conclusao) &&
+      !horariosReais.containsKey(EtapaAtendimento.retirada);
+
+  EtapaAtendimento? get ultimaEtapa =>
+      EtapaAtendimento.values.where(horariosReais.containsKey).lastOrNull;
+
+  EtapaAtendimento? get proximaEtapa {
+    if (status == StatusAgendamento.cancelado) return null;
+    if (status == StatusAgendamento.agendado) {
+      return horariosReais.containsKey(EtapaAtendimento.chegada)
+          ? EtapaAtendimento.inicio
+          : EtapaAtendimento.chegada;
+    }
+    if (status == StatusAgendamento.emAtendimento &&
+        horariosReais.containsKey(EtapaAtendimento.inicio)) {
+      return EtapaAtendimento.conclusao;
+    }
+    if (aguardandoRetirada) return EtapaAtendimento.retirada;
+    return null;
+  }
+
   // Soma os componentes comerciais sem aplicar mudanças de fuso do aparelho.
   DateTime get termino => DateTime.utc(
     dataHora.year,
@@ -34,6 +63,9 @@ class Agendamento {
     this.profissionalId,
     this.profissionalNome,
     this.status = StatusAgendamento.agendado,
+    this.observacoes = '',
+    this.acompanhamento = false,
+    this.horariosReais = const {},
     int? duracaoMinutos,
   }) : duracaoMinutos =
            duracaoMinutos ?? (servico == 'Banho e Tosa' ? 120 : 60);
@@ -52,6 +84,15 @@ class Agendamento {
       profissionalNome: map['profissional_nome'] as String?,
       status: StatusAgendamento.deCodigo(map['status']),
       duracaoMinutos: map['duracao_minutos'] as int?,
+      observacoes: (map['observacoes'] as String? ?? '').trim(),
+      acompanhamento:
+          map['acompanhamento'] == true || map['acompanhamento'] == 1,
+      horariosReais: {
+        for (final etapa in EtapaAtendimento.values)
+          if ((map['horarios_reais'] as Map?)?[etapa.codigo]
+              case final Map registro)
+            etapa: RegistroAtendimento.fromMap(registro),
+      },
     );
   }
 }

@@ -1,4 +1,4 @@
-import '../models/status_agendamento.dart';
+import 'acompanhamento_atendimento.dart';
 import 'status_agendamento_badge.dart';
 
 import 'package:flutter/material.dart';
@@ -12,43 +12,6 @@ import '../utils/preco.dart';
 class DetalhesAgendamento extends StatelessWidget {
   final int agendamentoId;
   const DetalhesAgendamento({super.key, required this.agendamentoId});
-
-  Future<void> _alterarStatus(
-    BuildContext context,
-    StatusAgendamento status,
-  ) async {
-    if (status == StatusAgendamento.cancelado) {
-      final confirmou = await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          title: const Text('Cancelar agendamento?'),
-          content: const Text(
-            'O registro será mantido no histórico e o horário ficará disponível.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Voltar'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Cancelar agendamento'),
-            ),
-          ],
-        ),
-      );
-      if (confirmou != true || !context.mounted) return;
-    }
-    final repo = AppScope.read(context);
-    if (!repo.podeGravar) return;
-    try {
-      await repo.alterarStatusAgendamento(agendamentoId, status);
-    } catch (erro) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(erro.toString())));
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -137,33 +100,11 @@ class DetalhesAgendamento extends StatelessWidget {
                 const SizedBox(height: 16),
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: repo.podeGravar
-                      ? PopupMenuButton<StatusAgendamento>(
-                          tooltip: 'Alterar status',
-                          onSelected: (status) =>
-                              _alterarStatus(context, status),
-                          itemBuilder: (_) => [
-                            for (final status in StatusAgendamento.values)
-                              PopupMenuItem(
-                                value: status,
-                                enabled: status != a.status,
-                                child: Text(status.rotulo),
-                              ),
-                          ],
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                StatusAgendamentoBadge(status: a.status),
-                                const Icon(Icons.arrow_drop_down),
-                              ],
-                            ),
-                          ),
-                        )
-                      : StatusAgendamentoBadge(status: a.status),
+                  child: StatusAgendamentoBadge(status: a.status),
                 ),
                 const SizedBox(height: 8),
+                AcompanhamentoAtendimento(agendamento: a),
+                const Divider(height: 32),
                 detalhe(
                   'Data',
                   DateFormat(
@@ -172,7 +113,7 @@ class DetalhesAgendamento extends StatelessWidget {
                   ).format(a.dataHora),
                 ),
                 detalhe(
-                  'Horário',
+                  'Horário agendado',
                   '${DateFormat.Hm('pt_BR').format(a.dataHora)} – ${DateFormat.Hm('pt_BR').format(a.termino)}',
                 ),
                 detalhe('Duração', '${a.duracaoMinutos} min'),
@@ -193,6 +134,11 @@ class DetalhesAgendamento extends StatelessWidget {
                       texto: pet.cuidados,
                     ),
                 ],
+                if (a.observacoes.isNotEmpty)
+                  InformacaoPet(
+                    titulo: 'Observações do atendimento',
+                    texto: a.observacoes,
+                  ),
                 const SizedBox(height: 20),
                 if (repo.podeGravar)
                   Wrap(
@@ -208,7 +154,7 @@ class DetalhesAgendamento extends StatelessWidget {
                         icon: const Icon(Icons.delete_outline),
                         label: const Text('Excluir'),
                       ),
-                      FilledButton.icon(
+                      OutlinedButton.icon(
                         onPressed: () => Navigator.pop(context, 'editar'),
                         icon: const Icon(Icons.edit_outlined),
                         label: const Text('Editar'),

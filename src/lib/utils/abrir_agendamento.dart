@@ -46,7 +46,8 @@ Future<void> _excluir(BuildContext context, Agendamento agendamento) async {
     builder: (dialog) => AlertDialog(
       title: const Text('Excluir agendamento'),
       content: Text(
-        'Deseja excluir o agendamento de ${agendamento.petNome}?',
+        'Deseja excluir o agendamento de ${agendamento.petNome}?'
+        '${agendamento.horariosReais.isNotEmpty || agendamento.observacoes.isNotEmpty ? '\nOs horários reais e as observações desta visita também serão apagados.' : ''}',
       ),
       actions: [
         TextButton(

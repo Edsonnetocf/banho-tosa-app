@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { listarServicos, servicosIniciais } from './servicos.js';
 import { chaveNome } from './validacoes.js';
+import { horariosReais } from './atendimento.js';
 import { listarProfissionais } from './profissionais.js';
 
 export function abrirBanco(caminho) {
@@ -129,6 +130,14 @@ export function abrirBanco(caminho) {
       db.exec('ALTER TABLE agendamentos ADD COLUMN profissional_id INTEGER REFERENCES profissionais(id) ON DELETE RESTRICT');
     }
   });
+  executarTransacao(db, () => {
+    const colunas = db.prepare('PRAGMA table_info(agendamentos)').all();
+    for (const coluna of ['chegada_em', 'inicio_real_em', 'conclusao_em', 'retirada_em']) {
+      if (!colunas.some(c => c.name === coluna)) db.exec(`ALTER TABLE agendamentos ADD COLUMN ${coluna} TEXT`);
+    }
+    if (!colunas.some(c => c.name === 'observacoes')) db.exec("ALTER TABLE agendamentos ADD COLUMN observacoes TEXT NOT NULL DEFAULT ''");
+    if (!colunas.some(c => c.name === 'acompanhamento')) db.exec('ALTER TABLE agendamentos ADD COLUMN acompanhamento INTEGER NOT NULL DEFAULT 0 CHECK(acompanhamento IN (0, 1))');
+  });
   return db;
 }
 
@@ -167,7 +176,7 @@ export function listarClientes(db) {
   }));
 }
 
-export function consultarEstado(db) {
+export function consultarEstado(db, fusoHorario = 'America/Sao_Paulo') {
   const clientes = listarClientes(db);
 
   const agendamentos = db.prepare(`
@@ -181,6 +190,9 @@ export function consultarEstado(db) {
       a.servico_id,
       a.preco_centavos,
       a.profissional_id,
+      a.observacoes,
+      a.acompanhamento,
+      a.chegada_em, a.inicio_real_em, a.conclusao_em, a.retirada_em,
       profissional.nome AS profissional_nome,
       p.nome AS pet_nome,
       c.nome AS cliente_nome
@@ -189,7 +201,10 @@ export function consultarEstado(db) {
     INNER JOIN clientes c ON c.id = p.cliente_id
     LEFT JOIN profissionais profissional ON profissional.id = a.profissional_id
     ORDER BY a.data_hora
-  `).all();
+  `).all().map(a => {
+    const { chegada_em, inicio_real_em, conclusao_em, retirada_em, ...dados } = a;
+    return { ...dados, acompanhamento: Boolean(a.acompanhamento), horarios_reais: horariosReais(a, fusoHorario) };
+  });
 
   return {
     clientes,

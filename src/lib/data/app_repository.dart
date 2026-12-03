@@ -1,5 +1,6 @@
 import '../models/configuracao_agenda.dart';
 import '../models/status_agendamento.dart';
+import '../models/etapa_atendimento.dart';
 import '../utils/horarios_agenda.dart';
 
 import 'package:flutter/foundation.dart';
@@ -322,8 +323,29 @@ class AppRepository extends ChangeNotifier {
         ?.id;
   }
 
-  Future<void> alterarStatusAgendamento(int id, StatusAgendamento status) =>
-      _gravar('PATCH', '/agendamentos/$id/status', {'status': status.codigo});
+  Future<void> alterarStatusAgendamento(
+    int id,
+    StatusAgendamento status, {
+    bool confirmarCorrecao = false,
+  }) => _gravar('PATCH', '/agendamentos/$id/status', {
+    'status': status.codigo,
+    if (confirmarCorrecao) 'confirmar_correcao': true,
+  });
+
+  Future<void> registrarEtapaAtendimento(int id, EtapaAtendimento etapa) =>
+      _gravar('POST', '/agendamentos/$id/atendimento', {
+        'evento': etapa.codigo,
+      });
+
+  Future<void> desfazerEtapaAtendimento(
+    int id,
+    EtapaAtendimento etapa,
+    RegistroAtendimento registro,
+  ) => _gravar('POST', '/agendamentos/$id/atendimento/desfazer', {
+    'evento': etapa.codigo,
+    'instante_utc': registro.instanteUtc,
+    'confirmar_descarte': true,
+  });
 
   Future<void> salvarConfiguracaoAgenda(ConfiguracaoAgenda config) async {
     final erro = config.validar();
@@ -440,7 +462,10 @@ class AppRepository extends ChangeNotifier {
     required String servico,
     int? servicoId,
     int? profissionalId,
+    String? observacoes,
   }) async {
+    final erroObservacoes = validarTextoMultilinha(observacoes);
+    if (erroObservacoes != null) throw ApiException(erroObservacoes);
     final minuto = DateTime(
       dataHora.year,
       dataHora.month,
@@ -498,6 +523,7 @@ class AppRepository extends ChangeNotifier {
         'servico': servico,
         'servico_id': selecionado.id,
         'profissional_id': profissionalId,
+        if (observacoes != null) 'observacoes': observacoes.trim(),
       },
     );
   }

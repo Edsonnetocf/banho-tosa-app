@@ -63,8 +63,10 @@ describe('Melhorias da agenda e cadastro', { concurrency: false }, () => {
   test('todos os status são persistidos, valores desconhecidos são recusados', async () => {
     const a = await req('POST', '/agendamentos', agenda('09:00'));
     const caminho = a.location.replace('/api', '');
+    // Fixture histórica: correção explícita não cria horários retroativos.
+    db.prepare('UPDATE agendamentos SET acompanhamento = 0 WHERE id = ?').run(a.body.agendamentos[0].id);
     for (const status of ['em_atendimento', 'concluido', 'agendado', 'cancelado']) {
-      assert.equal((await req('PATCH', caminho + '/status', { status })).status, 200);
+      assert.equal((await req('PATCH', caminho + '/status', { status, confirmar_correcao: true })).status, 200);
       assert.equal((await req('GET', caminho)).body.status, status);
     }
     for (const status of ['inventado', null, 1]) assert.equal((await req('PATCH', caminho + '/status', { status })).status, 400);

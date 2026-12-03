@@ -126,11 +126,33 @@ A aba Agenda abre na semana do dia atual do relógio comercial da API, com os se
 
 Um ponto marca os dias com agendamentos; toque em uma data para ver seus atendimentos em ordem de horário. **Hoje** retorna à data atual. O dia escolhido e a visão aberta são mantidos ao alternar entre Agenda e Clientes.
 
-Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, início e término, duração, serviço, espécie, raça e porte. O status aparece no cartão e pode ser alterado na ficha: **Agendado**, **Em atendimento**, **Concluído** ou **Cancelado**. Cancelar pede confirmação, mantém o registro no histórico e libera seu intervalo; reativar um cancelado exige que o intervalo esteja livre. **Editar** abre o formulário; **Excluir** pede confirmação e remove o registro. As alterações exigem conexão; a consulta usa os dados locais já carregados quando offline.
+Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, início e término, duração, serviço, espécie, raça e porte. O status aparece no cartão: **Agendado**, **Em atendimento**, **Concluído** ou **Cancelado**. A ficha oferece a próxima ação de acompanhamento e um menu para cancelamento e correções, conforme as regras abaixo. **Editar** abre o formulário; **Excluir** pede confirmação e remove o registro. As alterações exigem conexão; a consulta usa os dados locais já carregados quando offline.
 
 **Novo Agendamento** utiliza o dia selecionado e oferece horários livres com início e término. O serviço precisa caber no expediente e não sobrepor outro atendimento do profissional ou pet selecionados, mesmo quando começam em minutos diferentes. Um atendimento pode começar exatamente quando o anterior termina. O seletor sugere inícios a cada 15 minutos; **Escolher horário** permite informar outro minuto, sujeito às mesmas regras. Para hoje, tenta o próximo minuto; para outro dia, tenta 09:00 e, se necessário, sugere o primeiro horário livre. Após salvar, a agenda acompanha a data informada. Dias passados continuam disponíveis para consulta e edição; novos agendamentos no passado são recusados.
 
 As marcações e a lista são atualizadas após criar, editar, excluir ou usar **⋮ → Atualizar dados**. Não há uma consulta à API por clique em cada data. Os menus de atualização e importação permanecem disponíveis.
+
+## Acompanhamento do atendimento
+
+A ficha do agendamento destaca somente a próxima ação. **Registrar chegada** mantém Agendado; **Iniciar atendimento** muda para Em atendimento; **Concluir atendimento** muda para Concluído; **Registrar retirada** mantém Concluído. O início exige chegada, a conclusão exige início e a retirada exige conclusão. Na Agenda, **Aguardando retirada** aparece somente quando há conclusão real registrada nesse fluxo e ainda não há retirada. Concluir não registra pagamento.
+
+Os horários reais aparecem somente quando registrados, separados do **Horário agendado**. A API gera os instantes pelo relógio do servidor, guarda ISO 8601 em UTC e devolve em `horarios_reais` tanto `instante_utc` quanto `horario_comercial`, calculado em **America/Sao_Paulo**. O aplicativo exibe os componentes comerciais recebidos, inclusive offline, sem usar o fuso do aparelho. O contrato sem fuso de `data_hora` dos agendamentos permanece igual. O relógio do computador que executa a API deve estar correto.
+
+Cada evento e sua mudança de status são gravados na mesma transação. Repetir uma ação já registrada preserva seu primeiro instante e o status atual. Eventos fora de ordem ou com relógio anterior à etapa precedente são recusados. Os horários reais não remarcam a reserva nem alteram duração, preço previsto, profissional ou regras de disponibilidade.
+
+**Observações do atendimento** é um campo opcional no formulário de criação/edição, exclusivo daquela visita, com até 500 caracteres visuais e múltiplas linhas. O contador aparece a partir de 400; acentos, pontuação e linhas internas são preservados, e apenas as extremidades são aparadas. Apagar e salvar limpa o campo; sair com alterações pede confirmação. A ficha mostra o texto somente quando preenchido, separado dos cuidados atuais do pet. No JSON, `observacoes` ausente na criação equivale a vazio; na atualização, a omissão preserva o valor e `""` o limpa. Tipo e limite também são validados na API.
+
+O menu **Ações do atendimento** segue estas regras:
+
+- **Cancelar agendamento** exige confirmação e é permitido antes do início real. Mantém o histórico e a chegada, se registrada, e libera o intervalo. **Reativar agendamento** volta para Agendado, preserva a chegada e verifica novamente os conflitos por profissional e pet.
+- **Desfazer último registro** exige confirmação e apaga somente a última marcação, restaurando o status anterior e preservando todas as etapas precedentes. Para cancelar após o início real, desfaça explicitamente as etapas posteriores à chegada. Um cancelado precisa ser reativado antes de desfazer sua chegada. A correção envia o evento e o instante original, protegendo contra repetições e alterações concorrentes.
+- **Corrigir status do histórico** está disponível somente em registros antigos sem horários reais. Exige confirmação e não cria marcações retroativas. Históricos em andamento/concluídos não são obrigados a preencher etapas antigas; um histórico Agendado pode aderir ao fluxo ao registrar a chegada. Novos agendamentos usam sempre as etapas, sem saltos pelo menu de status.
+
+Ao **reiniciar a API**, a migração acrescenta as colunas sem recriar registros ou mudar IDs, vínculos, status, reservas, valores previstos e dados dos pets. Os horários antigos começam ausentes; nada é inferido da reserva ou do status. O marcador `acompanhamento` distingue os novos agendamentos dos históricos; importações legadas continuam históricas. O cache SQLite guarda os novos campos no estado completo e continua lendo caches anteriores. Gravações exigem conexão; horários e observações já carregados permanecem consultáveis offline. Excluir um agendamento também remove suas marcações e observações, com aviso na confirmação.
+
+Na API, `POST /api/agendamentos/:id/atendimento` recebe `evento` (`chegada`, `inicio`, `conclusao`, `retirada`). A correção usa `POST /api/agendamentos/:id/atendimento/desfazer` com `evento`, `instante_utc` e `confirmar_descarte: true`. O `PATCH .../status` aceita cancelamento/reativação e correções históricas com `confirmar_correcao: true`; não substitui as etapas dos novos atendimentos. O formulário não altera os horários reais.
+
+Para testar, percorra chegada → início → conclusão → retirada; entre conclusão e retirada confira a indicação na Agenda. Edite/apague as observações, confira o descarte ao voltar, cancele após a chegada e reative. Experimente desfazer a última marcação e confira que as anteriores permanecem. Consulte também um histórico sem marcações e repita a consulta com a API desligada.
 
 ## Funcionamento e serviços
 
@@ -267,6 +289,14 @@ flutter drive --driver=test_driver/autocomplete_driver.dart --target=integration
 
 Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviço), interage com o formulário e reabre um cache SQLite temporário simulando oito dias sem atualização e uma falha de rede. O backend do petshop é simulado nesse teste; ele não envia cadastros ao servidor. A captura fica em `src/build/integration_screenshots/autocomplete-racas.png`. Para voltar ao aplicativo normal depois do teste, execute `flutter run -d emulator-5554` em `src`.
 
+Para conferir os horários reais, observações e compatibilidade com caches antigos no SQLite real do Android:
+
+```powershell
+flutter test integration_test/atendimento_cache_test.dart -d emulator-5554
+```
+
+Esse teste usa API simulada e banco temporário exclusivo; não acessa o servidor real nem os dados pessoais. Após o teste, reabra o app normal com `flutter run -d emulator-5554`.
+
 ## Funcionalidades
 
 - Splash, navegação por abas e formulários por pilha.
@@ -277,6 +307,7 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - Foto opcional do pet pela galeria, com troca, remoção e atualização compartilhada nos detalhes e na Agenda.
 - Agenda semanal compacta com calendário mensal expansível, filtro por profissional, lista diária, status e horários disponíveis considerando duração, profissional e pet.
 - Cadastro simples de profissionais, ativação/desativação e atribuição nos agendamentos, preservando os registros antigos sem responsável.
+- Acompanhamento de chegada, início, término e retirada, com horários reais e observações por atendimento.
 - Catálogo simples de serviços com duração, preço padrão opcional e ativação/desativação, preservando os valores previstos dos atendimentos existentes.
 - Configuração compartilhada dos dias e horários de funcionamento, compatível com a duração dos serviços ativos.
 - Exclusão de clientes sem agendamentos, com remoção dos pets em cascata.

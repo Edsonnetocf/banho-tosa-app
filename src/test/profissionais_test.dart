@@ -296,7 +296,7 @@ void main() {
       await tocar(tester, find.byType(BackButton));
       await c.detalhes(tester, 1);
       expect(find.text('Ana Profissional'), findsOneWidget);
-      await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
+      await tocar(tester, find.widgetWithText(OutlinedButton, 'Editar'));
       expect(menu(tester, 'Profissional').value, '1');
       expect(find.text('Ana Profissional (inativo)'), findsOneWidget);
       await tocar(tester, find.text('Salvar Alterações'));
@@ -431,7 +431,7 @@ void main() {
       await c.abrir(tester);
       await c.detalhes(tester, 1);
       expect(find.text('Sem profissional definido'), findsAtLeastNWidgets(1));
-      await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
+      await tocar(tester, find.widgetWithText(OutlinedButton, 'Editar'));
       expect(menu(tester, 'Profissional').value, 'sem');
       await tocar(tester, find.text('Salvar Alterações'));
       expect(
@@ -439,7 +439,7 @@ void main() {
         isNull,
       );
       await c.detalhes(tester, 1);
-      await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
+      await tocar(tester, find.widgetWithText(OutlinedButton, 'Editar'));
       await escolher(tester, 'Profissional', 'Ana Profissional');
       await tocar(tester, find.text('Salvar Alterações'));
       expect(

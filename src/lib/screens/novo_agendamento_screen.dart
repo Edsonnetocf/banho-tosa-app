@@ -10,6 +10,8 @@ import '../models/agendamento.dart';
 import '../models/cliente.dart';
 import '../models/servico.dart';
 import '../utils/preco.dart';
+import '../utils/informacoes_pet.dart';
+import '../utils/contador_campo.dart';
 import 'profissionais_screen.dart';
 
 class NovoAgendamentoScreen extends StatefulWidget {
@@ -36,6 +38,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
   String? _erro;
   String? _erroHorario;
   bool _tentouSalvar = false;
+  late final TextEditingController _observacoes;
+  final _campoObservacoes = GlobalKey();
 
   int? _petSelecionado;
   int? _profissionalId;
@@ -64,8 +68,13 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
   late TimeOfDay _horario;
 
   late final Object _dadosIniciais;
-  Object get _dadosAtuais =>
-      (_petSelecionado, _servicoId, _profissionalId, _dataHora);
+  Object get _dadosAtuais => (
+    _petSelecionado,
+    _servicoId,
+    _profissionalId,
+    _dataHora,
+    _observacoes.text,
+  );
 
   bool get _editando => widget.agendamento != null;
 
@@ -74,6 +83,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     super.initState();
 
     final agendamento = widget.agendamento;
+    _observacoes = TextEditingController(text: agendamento?.observacoes ?? '')
+      ..addListener(() => setState(() {}));
 
     _petSelecionado = agendamento?.petId;
     final repo = AppScope.read(context);
@@ -110,6 +121,12 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     if (!_editando) _ajustarHorario();
     _carregarClientes();
     _dadosIniciais = _dadosAtuais;
+  }
+
+  @override
+  void dispose() {
+    _observacoes.dispose();
+    super.dispose();
   }
 
   // Recupera os clientes e pets cadastrados.
@@ -238,6 +255,11 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
       _validarHorario();
     });
     if (_erroHorario != null) return;
+    if (validarTextoMultilinha(_observacoes.text) != null) {
+      final campo = _campoObservacoes.currentContext;
+      if (campo != null) await Scrollable.ensureVisible(campo);
+      return;
+    }
 
     setState(() => _salvando = true);
 
@@ -259,6 +281,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
             : _servico!.nome,
         servicoId: _servico!.id,
         profissionalId: _profissionalId,
+        observacoes: _observacoes.text,
       );
 
       if (!mounted) return;
@@ -600,6 +623,35 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                       child: TextButton(
                         onPressed: _salvando ? null : _escolherHorario,
                         child: const Text('Escolher horário'),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    ExcludeSemantics(
+                      child: Text(
+                        'Observações do atendimento (opcional)',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Semantics(
+                      label: 'Observações do atendimento (opcional)',
+                      child: TextFormField(
+                        key: _campoObservacoes,
+                        controller: _observacoes,
+                        enabled: !_salvando,
+                        minLines: 3,
+                        maxLines: 6,
+                        maxLength: limiteTextoMultilinha,
+                        buildCounter: contadorProximoLimite,
+                        keyboardType: TextInputType.multiline,
+                        decoration: InputDecoration(
+                          errorText: _tentouSalvar
+                              ? validarTextoMultilinha(_observacoes.text)
+                              : null,
+                          errorMaxLines: 3,
+                          helperText: 'Informações somente desta visita.',
+                          helperMaxLines: 3,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),

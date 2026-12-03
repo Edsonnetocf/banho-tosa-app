@@ -4,6 +4,7 @@ import { registrarImportacao } from "./importacao.js";
 import express from "express";
 import { listarServicos, validarServico, conferirDuracao, resolverServico } from './servicos.js';
 import { listarProfissionais, validarProfissional, conferirProfissional } from './profissionais.js';
+import { registrarEtapa, desfazerEtapa, alterarStatus } from './atendimento.js';
 import { limparEspacos, erroNomeCliente, erroNomePet, erroTelefone, erroRaca,
   formatarTelefone, chaveNome, horarioComercial } from "./validacoes.js";
 
@@ -94,7 +95,7 @@ function validarCliente(corpo) {
 
 // Texto livre: preserva espaços internos, pontuação e quebras de linha.
 const caracteres = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' });
-function validarInformacaoPet(valor, campo) {
+function validarTextoMultilinha(valor, campo) {
   // Omitido é diferente de vazio nas atualizações feitas por versões antigas.
   if (valor === undefined) return undefined;
   if (typeof valor !== 'string') throw new ErroHttp(400, `${campo}: informe um texto.`);
@@ -117,8 +118,8 @@ function validarPet(corpo) {
     especie: validarOpcao(pet.especie, "Espécie", ["Cachorro", "Gato", "Outro"]),
     raca,
     porte: validarOpcao(pet.porte, "Porte", ["Pequeno", "Médio", "Grande"]),
-    cuidados: validarInformacaoPet(pet.cuidados, 'Cuidados e restrições'),
-    preferencias: validarInformacaoPet(pet.preferencias, 'Preferências e observações'),
+    cuidados: validarTextoMultilinha(pet.cuidados, 'Cuidados e restrições'),
+    preferencias: validarTextoMultilinha(pet.preferencias, 'Preferências e observações'),
   };
 }
 
@@ -195,6 +196,7 @@ function validarAgendamento(corpo) {
     servico_id: servicoId,
     profissional_id: dados.profissional_id === undefined ? undefined
       : dados.profissional_id === null ? null : validarIdentificador(dados.profissional_id),
+    observacoes: validarTextoMultilinha(dados.observacoes, 'Observações do atendimento'),
   };
 }
 
@@ -218,12 +220,12 @@ function gravarAgendamento(db, dados, agendamentoId = null) {
     if (mudou) conferirIntervalo(db, { ...dados, profissional_id: profissionalId,
       duracao_minutos: duracao, status: anterior?.status ?? 'agendado' }, agendamentoId ?? -1, mudouHorario);
     if (anterior) {
-      db.prepare('UPDATE agendamentos SET pet_id = ?, data_hora = ?, servico = ?, duracao_minutos = ?, servico_id = ?, preco_centavos = ?, profissional_id = ? WHERE id = ?')
-        .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, profissionalId, agendamentoId);
+      db.prepare('UPDATE agendamentos SET pet_id = ?, data_hora = ?, servico = ?, duracao_minutos = ?, servico_id = ?, preco_centavos = ?, profissional_id = ?, observacoes = COALESCE(?, observacoes) WHERE id = ?')
+        .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, profissionalId, dados.observacoes ?? null, agendamentoId);
       return agendamentoId;
     }
-    return Number(db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos, servico_id, preco_centavos, profissional_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, profissionalId).lastInsertRowid);
+    return Number(db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos, servico_id, preco_centavos, profissional_id, observacoes, acompanhamento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)')
+      .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, profissionalId, dados.observacoes ?? '').lastInsertRowid);
   });
 }
 
@@ -266,7 +268,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
 
   // Consulta os dados relacionados em uma única resposta.
   app.get("/api/estado", (req, res) => {
-    res.status(200).json(consultarEstado(db));
+    res.status(200).json(consultarEstado(db, fusoHorario));
   });
 
   app.put('/api/configuracao-agenda', (req, res) => {
@@ -275,7 +277,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       for (const s of listarServicos(db).filter(s => s.ativo)) conferirDuracao(s.duracao_minutos, config);
       db.prepare('UPDATE configuracao_agenda SET dados = ? WHERE id = 1').run(JSON.stringify(config));
     });
-    res.json(consultarEstado(db));
+    res.json(consultarEstado(db, fusoHorario));
   });
 
   app.get('/api/servicos', (req, res) => res.json(listarServicos(db)));
@@ -286,7 +288,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       return Number(db.prepare('INSERT INTO profissionais(nome, nome_chave) VALUES (?, ?)')
         .run(p.nome, p.nome_chave).lastInsertRowid);
     });
-    res.status(201).location(`/api/profissionais/${id}`).json(consultarEstado(db));
+    res.status(201).location(`/api/profissionais/${id}`).json(consultarEstado(db, fusoHorario));
   });
   app.put('/api/profissionais/:id', (req, res) => {
     const id = validarIdentificador(req.params.id);
@@ -295,7 +297,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       const p = validarProfissional(db, req.body, id);
       db.prepare('UPDATE profissionais SET nome = ?, nome_chave = ? WHERE id = ?').run(p.nome, p.nome_chave, id);
     });
-    res.json(consultarEstado(db));
+    res.json(consultarEstado(db, fusoHorario));
   });
   app.patch('/api/profissionais/:id/ativo', (req, res) => {
     const id = validarIdentificador(req.params.id);
@@ -305,7 +307,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       if (!db.prepare('SELECT id FROM profissionais WHERE id = ?').get(id)) throw new ErroHttp(404, 'Profissional não encontrado.');
       db.prepare('UPDATE profissionais SET ativo = ? WHERE id = ?').run(Number(dados.ativo), id);
     });
-    res.json(consultarEstado(db));
+    res.json(consultarEstado(db, fusoHorario));
   });
   app.post('/api/servicos', (req, res) => {
     const id = executarTransacao(db, () => {
@@ -313,7 +315,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       return Number(db.prepare('INSERT INTO servicos(nome, nome_chave, duracao_minutos, preco_centavos) VALUES (?, ?, ?, ?)')
         .run(s.nome, s.nome_chave, s.duracao_minutos, s.preco_centavos).lastInsertRowid);
     });
-    res.status(201).location(`/api/servicos/${id}`).json(consultarEstado(db));
+    res.status(201).location(`/api/servicos/${id}`).json(consultarEstado(db, fusoHorario));
   });
   app.put('/api/servicos/:id', (req, res) => {
     const id = validarIdentificador(req.params.id);
@@ -323,7 +325,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       db.prepare('UPDATE servicos SET nome = ?, nome_chave = ?, duracao_minutos = ?, preco_centavos = ? WHERE id = ?')
         .run(s.nome, s.nome_chave, s.duracao_minutos, s.preco_centavos, id);
     });
-    res.json(consultarEstado(db));
+    res.json(consultarEstado(db, fusoHorario));
   });
   app.patch('/api/servicos/:id/ativo', (req, res) => {
     const id = validarIdentificador(req.params.id);
@@ -335,7 +337,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       if (dados.ativo) conferirDuracao(s.duracao_minutos, lerConfiguracao(db));
       db.prepare('UPDATE servicos SET ativo = ? WHERE id = ?').run(Number(dados.ativo), id);
     });
-    res.json(consultarEstado(db));
+    res.json(consultarEstado(db, fusoHorario));
   });
 
   // Adiciona um pet ao tutor existente, sem reenviar nem alterar seus dados.
@@ -353,7 +355,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       return Number(db.prepare('INSERT INTO pets(cliente_id, nome, especie, raca, porte, cuidados, preferencias) VALUES (?, ?, ?, ?, ?, ?, ?)')
         .run(clienteId, pet.nome, pet.especie, pet.raca, pet.porte, pet.cuidados ?? '', pet.preferencias ?? '').lastInsertRowid);
     });
-    res.status(201).location(`/api/clientes/${clienteId}/pets/${petId}`).json(consultarEstado(db));
+    res.status(201).location(`/api/clientes/${clienteId}/pets/${petId}`).json(consultarEstado(db, fusoHorario));
   });
 
   // Lista os clientes com seus respectivos pets.
@@ -421,7 +423,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
     res
       .status(201)
       .location(`/api/clientes/${clienteId}`)
-      .json(consultarEstado(db));
+      .json(consultarEstado(db, fusoHorario));
   });
 
   // Atualiza o cliente e um dos seus pets.
@@ -501,7 +503,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       }
     });
 
-    res.status(200).json(consultarEstado(db));
+    res.status(200).json(consultarEstado(db, fusoHorario));
   });
 
   // Exclui o cliente e seus pets quando não existem agendamentos.
@@ -541,12 +543,12 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       `).run(clienteId);
     });
 
-    res.status(200).json(consultarEstado(db));
+    res.status(200).json(consultarEstado(db, fusoHorario));
   });
 
   // Lista os agendamentos com os nomes do cliente e do pet.
   app.get("/api/agendamentos", (req, res) => {
-    res.status(200).json(consultarEstado(db).agendamentos);
+    res.status(200).json(consultarEstado(db, fusoHorario).agendamentos);
   });
 
   // Consulta um agendamento pelo identificador.
@@ -555,7 +557,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       req.params.id
     );
 
-    const agendamento = consultarEstado(db).agendamentos.find(
+    const agendamento = consultarEstado(db, fusoHorario).agendamentos.find(
       (item) => item.id === agendamentoId
     );
 
@@ -581,7 +583,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
     res
       .status(201)
       .location(`/api/agendamentos/${agendamentoId}`)
-      .json(consultarEstado(db));
+      .json(consultarEstado(db, fusoHorario));
   });
 
   // Atualiza um agendamento.
@@ -594,22 +596,29 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
 
     gravarAgendamento(db, dados, agendamentoId);
 
-    res.status(200).json(consultarEstado(db));
+    res.status(200).json(consultarEstado(db, fusoHorario));
   });
 
   app.patch('/api/agendamentos/:id/status', (req, res) => {
     const id = validarIdentificador(req.params.id);
     const corpo = validarObjeto(req.body, 'Status');
     const status = validarOpcao(corpo.status, 'Status', statusAgendamento);
-    executarTransacao(db, () => {
-      const a = db.prepare('SELECT * FROM agendamentos WHERE id = ?').get(id);
-      if (!a) throw new ErroHttp(404, 'Agendamento não encontrado.');
-      if (a.status === 'cancelado' && status !== 'cancelado') {
-        conferirIntervalo(db, { ...a, status }, id, false);
-      }
-      db.prepare('UPDATE agendamentos SET status = ? WHERE id = ?').run(status, id);
-    });
-    res.json(consultarEstado(db));
+    if (corpo.confirmar_correcao !== undefined && typeof corpo.confirmar_correcao !== 'boolean') throw new ErroHttp(400, 'Confirmação de correção inválida.');
+    executarTransacao(db, () => alterarStatus(db, id, status, corpo));
+    res.json(consultarEstado(db, fusoHorario));
+  });
+
+  app.post('/api/agendamentos/:id/atendimento', (req, res) => {
+    const id = validarIdentificador(req.params.id);
+    const corpo = validarObjeto(req.body, 'Atendimento');
+    executarTransacao(db, () => registrarEtapa(db, id, corpo.evento, agora()));
+    res.json(consultarEstado(db, fusoHorario));
+  });
+  app.post('/api/agendamentos/:id/atendimento/desfazer', (req, res) => {
+    const id = validarIdentificador(req.params.id);
+    const corpo = validarObjeto(req.body, 'Correção do atendimento');
+    executarTransacao(db, () => desfazerEtapa(db, id, corpo));
+    res.json(consultarEstado(db, fusoHorario));
   });
 
   // Exclui um agendamento.
@@ -638,7 +647,7 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
       `).run(agendamentoId);
     });
 
-    res.status(200).json(consultarEstado(db));
+    res.status(200).json(consultarEstado(db, fusoHorario));
   });
 
   registrarImportacao(app, db, {
