@@ -10,6 +10,7 @@ import '../models/agendamento.dart';
 import '../models/cliente.dart';
 import '../models/servico.dart';
 import '../utils/preco.dart';
+import 'profissionais_screen.dart';
 
 class NovoAgendamentoScreen extends StatefulWidget {
   final Agendamento? agendamento;
@@ -37,6 +38,16 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
   bool _tentouSalvar = false;
 
   int? _petSelecionado;
+  int? _profissionalId;
+  bool get _semProfissionalPermitido =>
+      widget.agendamento != null && widget.agendamento!.profissionalId == null;
+  bool get _profissionalValido => _profissionalId == null
+      ? _semProfissionalPermitido
+      : AppScope.read(context).profissionais.any(
+          (p) =>
+              p.id == _profissionalId &&
+              (p.ativo || widget.agendamento?.profissionalId == p.id),
+        );
   int? _servicoId;
   Servico? get _servico {
     final repo = AppScope.read(context);
@@ -53,7 +64,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
   late TimeOfDay _horario;
 
   late final Object _dadosIniciais;
-  Object get _dadosAtuais => (_petSelecionado, _servicoId, _dataHora);
+  Object get _dadosAtuais =>
+      (_petSelecionado, _servicoId, _profissionalId, _dataHora);
 
   bool get _editando => widget.agendamento != null;
 
@@ -65,6 +77,12 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
 
     _petSelecionado = agendamento?.petId;
     final repo = AppScope.read(context);
+    final ativos = repo.profissionais.where((p) => p.ativo).toList();
+    _profissionalId = agendamento != null
+        ? agendamento.profissionalId
+        : ativos.length == 1
+        ? ativos.single.id
+        : null;
     _servicoId = agendamento != null
         ? repo.servicoDoAgendamento(agendamento).id
         : repo.servicos.where((s) => s.ativo).firstOrNull?.id;
@@ -128,6 +146,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
 
   String? _erroDoHorario(DateTime data) {
     final repo = AppScope.read(context);
+    if (!_profissionalValido) return 'Selecione um profissional ativo.';
     if (_servico == null) {
       return 'Cadastre ou ative um serviço no menu Serviços.';
     }
@@ -141,12 +160,14 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
       agendamentos: repo.agendamentos,
       agora: repo.agoraAgendamento,
       anterior: widget.agendamento,
+      profissionalId: _profissionalId,
+      petId: _petSelecionado,
     );
   }
 
   List<DateTime> _horariosDisponiveis() {
     final repo = AppScope.read(context);
-    if (_servico == null) return [];
+    if (_servico == null || !_profissionalValido) return [];
     return horariosDisponiveis(
       dia: _data,
       servico: _servico!,
@@ -154,6 +175,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
       agendamentos: repo.agendamentos,
       agora: repo.agoraAgendamento,
       anterior: widget.agendamento,
+      profissionalId: _profissionalId,
+      petId: _petSelecionado,
     );
   }
 
@@ -204,7 +227,12 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
 
   // Cria ou atualiza um agendamento pela API.
   Future<void> _salvar() async {
-    if (_petSelecionado == null || _servico == null || _salvando) return;
+    if (_petSelecionado == null ||
+        _servico == null ||
+        !_profissionalValido ||
+        _salvando) {
+      return;
+    }
     setState(() {
       _tentouSalvar = true;
       _validarHorario();
@@ -230,6 +258,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
             ? widget.agendamento!.servico
             : _servico!.nome,
         servicoId: _servico!.id,
+        profissionalId: _profissionalId,
       );
 
       if (!mounted) return;
@@ -299,6 +328,9 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
         '${_data.year}';
 
     final repo = AppScope.of(context);
+    final profissionais = repo.profissionais
+        .where((p) => p.ativo || p.id == widget.agendamento?.profissionalId)
+        .toList();
     final opcoesServicos = repo.servicos.where((s) => s.ativo).toList();
     final anterior = widget.agendamento;
     if (anterior != null &&
@@ -358,9 +390,98 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                       onChanged: opcoesPets.isEmpty
                           ? null
                           : (valor) {
-                              setState(() => _petSelecionado = valor);
+                              setState(() {
+                                _petSelecionado = valor;
+                                _ajustarHorario();
+                                if (_tentouSalvar) _validarHorario();
+                              });
                             },
                     ),
+                    const SizedBox(height: 16),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey(
+                        'profissional_agendamento_${_profissionalId}_${profissionais.map((p) => p.id).join(',')}',
+                      ),
+                      initialValue: _profissionalId == null
+                          ? (_semProfissionalPermitido ? 'sem' : null)
+                          : profissionais.any((p) => p.id == _profissionalId)
+                          ? '$_profissionalId'
+                          : null,
+                      isExpanded: true,
+                      isDense: !textoAmpliado,
+                      decoration: InputDecoration(
+                        labelText: 'Profissional',
+                        helperText:
+                            _semProfissionalPermitido && _profissionalId == null
+                            ? 'Sem responsável, este horário fica reservado para todos.'
+                            : null,
+                        helperMaxLines: 6,
+                      ),
+                      items: [
+                        if (_semProfissionalPermitido)
+                          DropdownMenuItem(
+                            value: 'sem',
+                            child: Text(
+                              'Sem profissional definido',
+                              maxLines: textoAmpliado ? 3 : 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        for (final p in profissionais)
+                          DropdownMenuItem(
+                            value: '${p.id}',
+                            child: Text(
+                              '${p.nome}${p.ativo ? '' : ' (inativo)'}',
+                              maxLines: textoAmpliado ? 3 : 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: _salvando || profissionais.isEmpty
+                          ? null
+                          : (valor) {
+                              setState(() {
+                                _profissionalId = int.tryParse(valor ?? '');
+                                _ajustarHorario();
+                                if (_tentouSalvar) _validarHorario();
+                              });
+                            },
+                    ),
+                    if (!repo.profissionais.any((p) => p.ativo)) ...[
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Cadastre ou ative um profissional para novos agendamentos.',
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          icon: const Icon(Icons.people_outline),
+                          label: const Text('Profissionais'),
+                          onPressed: () async {
+                            await Navigator.push(
+                              context,
+                              MaterialPageRoute<bool>(
+                                builder: (_) => const ProfissionaisScreen(),
+                              ),
+                            );
+                            if (!mounted) return;
+                            final ativos = repo.profissionais
+                                .where((p) => p.ativo)
+                                .toList();
+                            setState(() {
+                              if (!_editando &&
+                                  _profissionalId == null &&
+                                  ativos.length == 1) {
+                                _profissionalId = ativos.single.id;
+                              }
+                              _ajustarHorario();
+                            });
+                          },
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
                       isDense: !textoAmpliado,
@@ -447,7 +568,9 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                         labelText: 'Horário disponível',
                         border: const OutlineInputBorder(),
                         errorText: _erroHorario,
-                        helperText: opcoesHorario.isEmpty
+                        helperText: !_profissionalValido
+                            ? 'Selecione um profissional para consultar horários.'
+                            : opcoesHorario.isEmpty
                             ? 'Nenhum horário disponível nesta data.'
                             : null,
                       ),
@@ -486,6 +609,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                           : motivoGravacaoIndisponivel(repo) ??
                                 (_servico == null
                                     ? 'Cadastre ou ative um serviço antes de agendar.'
+                                    : !_profissionalValido
+                                    ? 'Selecione um profissional ativo. Cadastre ou ative em Profissionais, se necessário.'
                                     : _petSelecionado == null
                                     ? 'Selecione um cliente e pet antes de confirmar o agendamento.'
                                     : null),
@@ -497,7 +622,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                             _salvando ||
                                 !AppScope.of(context).podeGravar ||
                                 _petSelecionado == null ||
-                                _servico == null
+                                _servico == null ||
+                                !_profissionalValido
                             ? null
                             : _salvar,
                         child: _salvando

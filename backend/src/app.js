@@ -3,6 +3,7 @@ import { lerConfiguracao, validarConfiguracao, conferirIntervalo, statusAgendame
 import { registrarImportacao } from "./importacao.js";
 import express from "express";
 import { listarServicos, validarServico, conferirDuracao, resolverServico } from './servicos.js';
+import { listarProfissionais, validarProfissional, conferirProfissional } from './profissionais.js';
 import { limparEspacos, erroNomeCliente, erroNomePet, erroTelefone, erroRaca,
   formatarTelefone, chaveNome, horarioComercial } from "./validacoes.js";
 
@@ -192,6 +193,8 @@ function validarAgendamento(corpo) {
     data_hora: `${minuto}:00.000`,
     servico,
     servico_id: servicoId,
+    profissional_id: dados.profissional_id === undefined ? undefined
+      : dados.profissional_id === null ? null : validarIdentificador(dados.profissional_id),
   };
 }
 
@@ -209,15 +212,18 @@ function gravarAgendamento(db, dados, agendamentoId = null) {
     const nome = manteveServico ? anterior.servico : servico.nome;
     const duracao = manteveServico ? anterior.duracao_minutos : servico.duracao_minutos;
     const preco = manteveServico ? anterior.preco_centavos : servico.preco_centavos;
-    const mudou = !anterior || anterior.data_hora !== dados.data_hora || !manteveServico;
-    if (mudou) conferirIntervalo(db, { ...dados, duracao_minutos: duracao, status: anterior?.status ?? 'agendado' }, agendamentoId ?? -1);
+    const profissionalId = conferirProfissional(db, dados.profissional_id, anterior);
+    const mudouHorario = !anterior || anterior.data_hora !== dados.data_hora || !manteveServico;
+    const mudou = mudouHorario || anterior.pet_id !== dados.pet_id || anterior.profissional_id !== profissionalId;
+    if (mudou) conferirIntervalo(db, { ...dados, profissional_id: profissionalId,
+      duracao_minutos: duracao, status: anterior?.status ?? 'agendado' }, agendamentoId ?? -1, mudouHorario);
     if (anterior) {
-      db.prepare('UPDATE agendamentos SET pet_id = ?, data_hora = ?, servico = ?, duracao_minutos = ?, servico_id = ?, preco_centavos = ? WHERE id = ?')
-        .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, agendamentoId);
+      db.prepare('UPDATE agendamentos SET pet_id = ?, data_hora = ?, servico = ?, duracao_minutos = ?, servico_id = ?, preco_centavos = ?, profissional_id = ? WHERE id = ?')
+        .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, profissionalId, agendamentoId);
       return agendamentoId;
     }
-    return Number(db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos, servico_id, preco_centavos) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco).lastInsertRowid);
+    return Number(db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos, servico_id, preco_centavos, profissional_id) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, profissionalId).lastInsertRowid);
   });
 }
 
@@ -273,6 +279,34 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
   });
 
   app.get('/api/servicos', (req, res) => res.json(listarServicos(db)));
+  app.get('/api/profissionais', (req, res) => res.json(listarProfissionais(db)));
+  app.post('/api/profissionais', (req, res) => {
+    const id = executarTransacao(db, () => {
+      const p = validarProfissional(db, req.body);
+      return Number(db.prepare('INSERT INTO profissionais(nome, nome_chave) VALUES (?, ?)')
+        .run(p.nome, p.nome_chave).lastInsertRowid);
+    });
+    res.status(201).location(`/api/profissionais/${id}`).json(consultarEstado(db));
+  });
+  app.put('/api/profissionais/:id', (req, res) => {
+    const id = validarIdentificador(req.params.id);
+    executarTransacao(db, () => {
+      if (!db.prepare('SELECT id FROM profissionais WHERE id = ?').get(id)) throw new ErroHttp(404, 'Profissional não encontrado.');
+      const p = validarProfissional(db, req.body, id);
+      db.prepare('UPDATE profissionais SET nome = ?, nome_chave = ? WHERE id = ?').run(p.nome, p.nome_chave, id);
+    });
+    res.json(consultarEstado(db));
+  });
+  app.patch('/api/profissionais/:id/ativo', (req, res) => {
+    const id = validarIdentificador(req.params.id);
+    const dados = validarObjeto(req.body, 'Profissional');
+    if (typeof dados.ativo !== 'boolean') throw new ErroHttp(400, 'Informe ativo como verdadeiro ou falso.');
+    executarTransacao(db, () => {
+      if (!db.prepare('SELECT id FROM profissionais WHERE id = ?').get(id)) throw new ErroHttp(404, 'Profissional não encontrado.');
+      db.prepare('UPDATE profissionais SET ativo = ? WHERE id = ?').run(Number(dados.ativo), id);
+    });
+    res.json(consultarEstado(db));
+  });
   app.post('/api/servicos', (req, res) => {
     const id = executarTransacao(db, () => {
       const s = validarServico(db, req.body, lerConfiguracao(db));

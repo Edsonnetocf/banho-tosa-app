@@ -13,6 +13,12 @@ const pet = { nome: 'Rex', especie: 'Cachorro', raca: 'Poodle', porte: 'Médio' 
 describe('Melhorias da agenda e cadastro', { concurrency: false }, () => {
   let db, servidor, url, idPet, idCliente;
   async function req(metodo, caminho, corpo) {
+    // Responsável explícito da fixture; o banco real não cria profissionais iniciais.
+    if (metodo === 'POST' && caminho === '/agendamentos' && corpo?.profissional_id === undefined) {
+      let p = db.prepare('SELECT id FROM profissionais LIMIT 1').get();
+      if (!p) p = { id: Number(db.prepare("INSERT INTO profissionais(nome, nome_chave) VALUES ('Profissional Teste', 'profissional teste')").run().lastInsertRowid) };
+      corpo = { ...corpo, profissional_id: p.id };
+    }
     const r = await fetch(url + caminho, { method: metodo,
       headers: { 'Content-Type': 'application/json' }, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
     return { status: r.status, body: await r.json(), location: r.headers.get('location') };

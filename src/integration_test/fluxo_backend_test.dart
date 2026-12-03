@@ -98,8 +98,11 @@ void main() {
         );
         final pet = cliente.pets.single;
 
+        await repo.salvarProfissional(nome: 'Profissional Android Teste');
+        final profissionalId = repo.profissionais.single.id;
         await repo.salvarAgendamento(
           petId: pet.id!,
+          profissionalId: profissionalId,
           dataHora: DateTime(2035, 4, 10, 10),
           servico: 'Tosa',
         );
@@ -107,6 +110,7 @@ void main() {
         await expectLater(
           repo.salvarAgendamento(
             petId: pet.id!,
+            profissionalId: profissionalId,
             dataHora: agenda.dataHora,
             servico: 'Banho',
           ),
@@ -119,6 +123,7 @@ void main() {
         await repo.salvarAgendamento(
           id: agenda.id,
           petId: pet.id!,
+          profissionalId: profissionalId,
           dataHora: DateTime(2035, 4, 10, 11),
           servico: 'Banho e Tosa',
         );

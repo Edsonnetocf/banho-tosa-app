@@ -42,7 +42,9 @@ export function conferirIntervalo(db, dados, ignorarId = -1, validarFuncionament
   if (dados.status === 'cancelado') return;
   const conflito = db.prepare(`SELECT id FROM agendamentos
     WHERE status != 'cancelado' AND id != ? AND data_hora < ?
-    AND datetime(data_hora, '+' || duracao_minutos || ' minutes') > datetime(?) LIMIT 1`)
-    .get(ignorarId, termino.toISOString().slice(0, -1), dados.data_hora);
+    AND datetime(data_hora, '+' || duracao_minutos || ' minutes') > datetime(?)
+    AND (profissional_id IS NULL OR ? IS NULL OR profissional_id = ? OR pet_id = ?) LIMIT 1`)
+    .get(ignorarId, termino.toISOString().slice(0, -1), dados.data_hora,
+      dados.profissional_id ?? null, dados.profissional_id ?? null, dados.pet_id);
   if (conflito) throw new ErroHttp(409, 'Já existe um agendamento nesse intervalo de horário.', 'HORARIO_OCUPADO');
 }

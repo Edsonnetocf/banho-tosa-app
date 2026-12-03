@@ -34,21 +34,28 @@ String? erroHorarioAgenda({
   required Iterable<Agendamento> agendamentos,
   required DateTime agora,
   Agendamento? anterior,
+  int? profissionalId,
+  int? petId,
 }) {
   inicio = horarioComponente(inicio);
   if (anterior == null && horarioNoPassado(inicio, agora)) {
     return 'Escolha uma data e horário futuros.';
   }
-  final mudou =
+  final mudouHorario =
       anterior == null ||
       inicio != horarioComponente(anterior.dataHora) ||
       !mantemServico(servico, anterior);
+  final mudou =
+      mudouHorario ||
+      anterior.profissionalId != profissionalId ||
+      anterior.petId != petId;
   if (!mudou) return null;
   final duracao = duracaoAgendamento(servico, anterior);
   final minuto = inicio.hour * 60 + inicio.minute;
-  if (!config.diasSemana.contains(inicio.weekday) ||
-      minuto < config.abertura ||
-      minuto + duracao > config.fechamento) {
+  if (mudouHorario &&
+      (!config.diasSemana.contains(inicio.weekday) ||
+          minuto < config.abertura ||
+          minuto + duracao > config.fechamento)) {
     return 'Escolha um horário em que o serviço termine dentro do funcionamento.';
   }
   if (anterior?.status == StatusAgendamento.cancelado) return null;
@@ -57,6 +64,10 @@ String? erroHorarioAgenda({
     (a) =>
         (anterior == null || a.id != anterior.id) &&
         a.status != StatusAgendamento.cancelado &&
+        (a.profissionalId == null ||
+            profissionalId == null ||
+            a.profissionalId == profissionalId ||
+            (petId != null && a.petId == petId)) &&
         inicio.isBefore(horarioComponente(a.termino)) &&
         fim.isAfter(horarioComponente(a.dataHora)),
   )) {
@@ -72,6 +83,8 @@ List<DateTime> horariosDisponiveis({
   required Iterable<Agendamento> agendamentos,
   required DateTime agora,
   Agendamento? anterior,
+  int? profissionalId,
+  int? petId,
 }) {
   final horarios = <DateTime>[];
   for (var minuto = config.abertura; minuto < config.fechamento; minuto += 15) {
@@ -89,6 +102,8 @@ List<DateTime> horariosDisponiveis({
           agendamentos: agendamentos,
           agora: agora,
           anterior: anterior,
+          profissionalId: profissionalId,
+          petId: petId,
         ) ==
         null) {
       horarios.add(inicio);

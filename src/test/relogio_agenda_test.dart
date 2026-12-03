@@ -63,7 +63,13 @@ void main() {
         client: MockClient((r) async {
           chamadas.add(r);
           return http.Response(
-            jsonEncode({'clientes': [], 'agendamentos': []}),
+            jsonEncode({
+              'clientes': [],
+              'agendamentos': [],
+              'profissionais': [
+                {'id': 1, 'nome': 'Profissional Teste', 'ativo': true},
+              ],
+            }),
             200,
           );
         }),
@@ -73,6 +79,7 @@ void main() {
     await expectLater(
       repo.salvarAgendamento(
         petId: 1,
+        profissionalId: 1,
         dataHora: DateTime(2030, 5, 20, 10),
         servico: 'Banho',
       ),
@@ -88,12 +95,14 @@ void main() {
     await repo.salvarAgendamento(
       id: 1,
       petId: 1,
+      profissionalId: 1,
       dataHora: DateTime(2020, 1, 1),
       servico: 'Tosa',
     );
     expect(chamadas.last.method, 'PUT');
     await repo.salvarAgendamento(
       petId: 1,
+      profissionalId: 1,
       dataHora: DateTime(2030, 5, 20, 10, 1),
       servico: 'Banho',
     );

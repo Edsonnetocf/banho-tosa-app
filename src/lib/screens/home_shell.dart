@@ -1,5 +1,6 @@
 import 'configuracao_agenda_screen.dart';
 import 'servicos_screen.dart';
+import 'profissionais_screen.dart';
 
 import 'package:flutter/material.dart';
 
@@ -106,6 +107,13 @@ class _HomeShellState extends State<HomeShell> {
             context,
             MaterialPageRoute<bool>(builder: (_) => const ServicosScreen()),
           );
+        } else if (acao == 'profissionais' && mounted) {
+          await Navigator.push(
+            context,
+            MaterialPageRoute<bool>(
+              builder: (_) => const ProfissionaisScreen(),
+            ),
+          );
         } else if (acao == 'importar') {
           await _importar();
         }
@@ -125,6 +133,11 @@ class _HomeShellState extends State<HomeShell> {
           value: 'servicos',
           enabled: repo.possuiDados && !repo.ocupado && !_importando,
           child: const Text('Serviços'),
+        ),
+        PopupMenuItem(
+          value: 'profissionais',
+          enabled: repo.possuiDados && !repo.ocupado && !_importando,
+          child: const Text('Profissionais'),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(

@@ -28,6 +28,9 @@ Map<String, Object?> estado([String nome = 'Tutor']) => {
     },
   ],
   'agendamentos': [],
+  'profissionais': [
+    {'id': 1, 'nome': 'Profissional Teste', 'ativo': true},
+  ],
 };
 http.Response json(Object dados, [int status = 200]) => http.Response(
   jsonEncode(dados),
@@ -147,6 +150,7 @@ void main() {
       await expectLater(
         repo.salvarAgendamento(
           petId: 2,
+          profissionalId: 1,
           dataHora: DateTime(2030, 1, 1, 9),
           servico: 'Banho',
         ),

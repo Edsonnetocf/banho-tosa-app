@@ -11,6 +11,7 @@ import '../models/cliente.dart';
 import '../models/pet.dart';
 import '../models/agendamento.dart';
 import '../models/servico.dart';
+import '../models/profissional.dart';
 import '../utils/preco.dart';
 import 'api_client.dart';
 import 'local_store.dart';
@@ -38,6 +39,7 @@ class AppRepository extends ChangeNotifier {
   List<Cliente> clientes = const [];
   List<Agendamento> agendamentos = const [];
   List<Servico> servicos = const [];
+  List<Profissional> profissionais = const [];
   ConfiguracaoAgenda configuracaoAgenda = const ConfiguracaoAgenda();
   bool possuiDados = false;
   bool ocupado = false;
@@ -68,6 +70,11 @@ class AppRepository extends ChangeNotifier {
           : Map<String, Object?>.from(estado['configuracao_agenda'] as Map),
     );
     configuracaoAgenda = config;
+    profissionais = List.unmodifiable(
+      (estado['profissionais'] as List? ?? const []).map(
+        (p) => Profissional.fromMap(Map<String, Object?>.from(p as Map)),
+      ),
+    );
     servicos = List.unmodifiable(
       estado['servicos'] == null
           ? Servico.doCacheAntigo(
@@ -378,6 +385,29 @@ class AppRepository extends ChangeNotifier {
   Future<void> alterarServicoAtivo(int id, bool ativo) =>
       _gravar('PATCH', '/servicos/$id/ativo', {'ativo': ativo});
 
+  String nomeProfissional(Agendamento a) => a.profissionalId == null
+      ? 'Sem profissional definido'
+      : profissionais
+                .where((p) => p.id == a.profissionalId)
+                .firstOrNull
+                ?.nome ??
+            a.profissionalNome ??
+            'Profissional indisponível';
+
+  Future<void> salvarProfissional({int? id, required String nome}) async {
+    nome = limparEspacos(nome);
+    final erro = validarNomeProfissional(nome);
+    if (erro != null) throw ApiException(erro);
+    await _gravar(
+      id == null ? 'POST' : 'PUT',
+      id == null ? '/profissionais' : '/profissionais/$id',
+      {'nome': nome},
+    );
+  }
+
+  Future<void> alterarProfissionalAtivo(int id, bool ativo) =>
+      _gravar('PATCH', '/profissionais/$id/ativo', {'ativo': ativo});
+
   Future<void> excluirCliente(int id) async {
     final ids = clientes
         .where((c) => c.id == id)
@@ -409,6 +439,7 @@ class AppRepository extends ChangeNotifier {
     required DateTime dataHora,
     required String servico,
     int? servicoId,
+    int? profissionalId,
   }) async {
     final minuto = DateTime(
       dataHora.year,
@@ -425,6 +456,17 @@ class AppRepository extends ChangeNotifier {
       );
     }
     final anterior = agendamentos.where((a) => a.id == id).firstOrNull;
+    profissionalId ??= anterior?.profissionalId;
+    final profissional = profissionais
+        .where((p) => p.id == profissionalId)
+        .firstOrNull;
+    if (profissionalId == null
+        ? anterior == null || anterior.profissionalId != null
+        : profissional == null ||
+              (!profissional.ativo &&
+                  anterior?.profissionalId != profissionalId)) {
+      throw ApiException('Selecione um profissional ativo.');
+    }
     final selecionado = servicoId != null
         ? servicos.where((s) => s.id == servicoId).firstOrNull
         : anterior?.servico == servico
@@ -442,6 +484,8 @@ class AppRepository extends ChangeNotifier {
         agendamentos: agendamentos,
         agora: agoraAgendamento,
         anterior: anterior,
+        profissionalId: profissionalId,
+        petId: petId,
       );
       if (erroHorario != null) throw ApiException(erroHorario);
     }
@@ -453,6 +497,7 @@ class AppRepository extends ChangeNotifier {
         'data_hora': minuto.toIso8601String(),
         'servico': servico,
         'servico_id': selecionado.id,
+        'profissional_id': profissionalId,
       },
     );
   }

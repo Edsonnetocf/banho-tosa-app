@@ -35,11 +35,15 @@ class CenarioAgenda {
   bool adicionarPetConcorrente = false;
   Map<String, Object?> config = const ConfiguracaoAgenda().toMap();
   final servicos = Servico.doCacheAntigo(null).map((s) => s.toMap()).toList();
+  final profissionais = <Map<String, Object?>>[
+    {'id': 1, 'nome': 'Ana Profissional', 'ativo': true},
+  ];
   Map<String, Object?> estado() => {
     'clientes': clientes,
     'agendamentos': agendamentos,
     'configuracao_agenda': config,
     'servicos': servicos,
+    'profissionais': profissionais,
   };
   final gravacoes = <http.Request>[];
   late final AppRepository repo;
@@ -118,6 +122,26 @@ class CenarioAgenda {
           if (!conectado) throw http.ClientException('Sem rede');
           if (r.method != 'GET') {
             gravacoes.add(r);
+            if (r.url.path.contains('/profissionais')) {
+              final dados = Map<String, Object?>.from(
+                jsonDecode(r.body) as Map,
+              );
+              if (r.method == 'POST') {
+                profissionais.add({
+                  ...dados,
+                  'id': profissionais.length + 1,
+                  'ativo': true,
+                });
+              } else {
+                final id = int.parse(
+                  r.url.pathSegments[r.method == 'PATCH'
+                      ? r.url.pathSegments.length - 2
+                      : r.url.pathSegments.length - 1],
+                );
+                profissionais.firstWhere((p) => p['id'] == id).addAll(dados);
+              }
+              return json(estado(), r.method == 'POST' ? 201 : 200);
+            }
             if (r.url.path.contains('/servicos')) {
               final dados = Map<String, Object?>.from(
                 jsonDecode(r.body) as Map,

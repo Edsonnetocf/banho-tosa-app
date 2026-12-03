@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { listarServicos, servicosIniciais } from './servicos.js';
 import { chaveNome } from './validacoes.js';
+import { listarProfissionais } from './profissionais.js';
 
 export function abrirBanco(caminho) {
   if (caminho !== ':memory:') {
@@ -119,6 +120,15 @@ export function abrirBanco(caminho) {
     }
     if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Migração não preservou os relacionamentos.');
   });
+  executarTransacao(db, () => {
+    db.exec(`CREATE TABLE IF NOT EXISTS profissionais (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL,
+      nome_chave TEXT NOT NULL UNIQUE, ativo INTEGER NOT NULL DEFAULT 1 CHECK(ativo IN (0, 1))
+    );`);
+    if (!db.prepare('PRAGMA table_info(agendamentos)').all().some(c => c.name === 'profissional_id')) {
+      db.exec('ALTER TABLE agendamentos ADD COLUMN profissional_id INTEGER REFERENCES profissionais(id) ON DELETE RESTRICT');
+    }
+  });
   return db;
 }
 
@@ -170,11 +180,14 @@ export function consultarEstado(db) {
       a.duracao_minutos,
       a.servico_id,
       a.preco_centavos,
+      a.profissional_id,
+      profissional.nome AS profissional_nome,
       p.nome AS pet_nome,
       c.nome AS cliente_nome
     FROM agendamentos a
     INNER JOIN pets p ON p.id = a.pet_id
     INNER JOIN clientes c ON c.id = p.cliente_id
+    LEFT JOIN profissionais profissional ON profissional.id = a.profissional_id
     ORDER BY a.data_hora
   `).all();
 
@@ -182,6 +195,7 @@ export function consultarEstado(db) {
     clientes,
     agendamentos,
     servicos: listarServicos(db),
+    profissionais: listarProfissionais(db),
     configuracao_agenda: lerConfiguracao(db)
   };
 }

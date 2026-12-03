@@ -193,7 +193,7 @@ void main() {
       await tocar(tester, find.text('Novo Agendamento'));
       final menu = tester.widget<DropdownButton<String>>(
         find.descendant(
-          of: find.byType(DropdownButtonFormField<String>),
+          of: find.widgetWithText(DropdownButtonFormField<String>, 'Serviço'),
           matching: find.byType(DropdownButton<String>),
         ),
       );
@@ -241,7 +241,10 @@ void main() {
       );
       await c.detalhes(tester, 1);
       await tocar(tester, find.widgetWithText(FilledButton, 'Editar'));
-      await tocar(tester, find.byType(DropdownButtonFormField<String>));
+      await tocar(
+        tester,
+        find.widgetWithText(DropdownButtonFormField<String>, 'Serviço'),
+      );
       await tocar(tester, find.text('Tosa').last);
       expect(find.text('Preço previsto: R\$ 0,00'), findsOneWidget);
       await tocar(tester, find.text('Salvar Alterações'));

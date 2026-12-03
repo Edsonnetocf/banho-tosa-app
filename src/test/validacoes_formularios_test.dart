@@ -90,7 +90,22 @@ class CenarioValidacoes {
             }
           }
           return http.Response(
-            jsonEncode({'clientes': clientes, 'agendamentos': []}),
+            jsonEncode({
+              'clientes': clientes,
+              'profissionais': [
+                {'id': 1, 'nome': 'Profissional Teste', 'ativo': true},
+              ],
+              'agendamentos': [
+                {
+                  'id': 1,
+                  'pet_id': 1,
+                  'pet_nome': 'Rex',
+                  'cliente_nome': 'Ana Maria',
+                  'data_hora': '2020-01-01T09:00:00.000',
+                  'servico': 'Banho',
+                },
+              ],
+            }),
             r.method == 'POST' ? 201 : 200,
             headers: {
               'content-type': 'application/json; charset=utf-8',
@@ -250,6 +265,8 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       await escolherPet(tester);
+      await tester.ensureVisible(find.text('Confirmar Agendamento'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Confirmar Agendamento'));
       await tester.pumpAndSettle();
       expect(c.enviados.single['data_hora'], '2030-05-20T10:01:00.000');
@@ -263,6 +280,8 @@ void main() {
       await c.abrir(tester, const NovoAgendamentoScreen());
       await escolherPet(tester);
       c.agora = DateTime(2030, 5, 20, 10, 2);
+      await tester.ensureVisible(find.text('Confirmar Agendamento'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Confirmar Agendamento'));
       await tester.pumpAndSettle();
       expect(find.text('Escolha uma data e horário futuros.'), findsOneWidget);
@@ -284,6 +303,8 @@ void main() {
         ),
       ),
     );
+    await tester.ensureVisible(find.text('Salvar Alterações'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Salvar Alterações'));
     await tester.pumpAndSettle();
     expect(c.metodos.single, 'PUT');

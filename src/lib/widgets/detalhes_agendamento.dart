@@ -177,6 +177,7 @@ class DetalhesAgendamento extends StatelessWidget {
                 ),
                 detalhe('Duração', '${a.duracaoMinutos} min'),
                 detalhe('Serviço', a.servico),
+                detalhe('Profissional', repo.nomeProfissional(a)),
                 if (a.precoCentavos != null)
                   detalhe('Preço previsto', formatarPreco(a.precoCentavos!)),
                 if (pet != null) ...[

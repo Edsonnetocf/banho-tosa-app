@@ -22,6 +22,12 @@ describe('API HTTP com SQLite', { concurrency: false }, () => {
     db.close();
   });
   async function req(method, path, body) {
+    // Responsável explícito da fixture; o banco real não cria profissionais iniciais.
+    if (method === 'POST' && path === '/agendamentos' && body?.profissional_id === undefined) {
+      let p = db.prepare('SELECT id FROM profissionais LIMIT 1').get();
+      if (!p) p = { id: Number(db.prepare("INSERT INTO profissionais(nome, nome_chave) VALUES ('Profissional Teste', 'profissional teste')").run().lastInsertRowid) };
+      body = { ...body, profissional_id: p.id };
+    }
     const r = await fetch(url + path, {
       method, headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -123,7 +129,7 @@ describe('API HTTP com SQLite', { concurrency: false }, () => {
   test('health e estado vazio', async () => {
     assert.equal((await req('GET', '/health')).body.status, 'ok');
     const estado = (await req('GET', '/estado')).body;
-    assert.deepEqual(estado, { clientes: [], agendamentos: [], configuracao_agenda: configuracaoPadrao,
+    assert.deepEqual(estado, { clientes: [], agendamentos: [], configuracao_agenda: configuracaoPadrao, profissionais: [],
       servicos: ['Banho', 'Tosa', 'Banho e Tosa'].map((nome, i) => ({id: i + 1, nome, duracao_minutos: i === 2 ? 120 : 60, preco_centavos: null, ativo: true})) });
   });
   test('CRUD cliente/pet e exclusão em cascata', async () => {

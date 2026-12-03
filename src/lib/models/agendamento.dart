@@ -9,6 +9,8 @@ class Agendamento {
   final String servico;
   final int? servicoId;
   final int? precoCentavos;
+  final int? profissionalId;
+  final String? profissionalNome;
   final StatusAgendamento status;
   final int duracaoMinutos;
   // Soma os componentes comerciais sem aplicar mudanças de fuso do aparelho.
@@ -29,6 +31,8 @@ class Agendamento {
     required this.servico,
     this.servicoId,
     this.precoCentavos,
+    this.profissionalId,
+    this.profissionalNome,
     this.status = StatusAgendamento.agendado,
     int? duracaoMinutos,
   }) : duracaoMinutos =
@@ -44,6 +48,8 @@ class Agendamento {
       servico: map['servico'] as String,
       servicoId: map['servico_id'] as int?,
       precoCentavos: map['preco_centavos'] as int?,
+      profissionalId: map['profissional_id'] as int?,
+      profissionalNome: map['profissional_nome'] as String?,
       status: StatusAgendamento.deCodigo(map['status']),
       duracaoMinutos: map['duracao_minutos'] as int?,
     );

@@ -1,6 +1,6 @@
 # Banho & Tosa App
 
-Aplicativo da disciplina Tecnologia de Construção de Software II (CMP2305), desenvolvido com Flutter e Dart para organizar clientes, pets e agendamentos de um petshop. A aplicação reduz a organização manual dos atendimentos e impede reservas no mesmo horário.
+Aplicativo da disciplina Tecnologia de Construção de Software II (CMP2305), desenvolvido com Flutter e Dart para organizar clientes, pets e agendamentos de um petshop. A aplicação reduz a organização manual dos atendimentos e impede sobreposição para o mesmo profissional ou pet.
 
 A Etapa 6 integra o Wikidata ao campo Raça, com autocomplete em português, cache local e diagnóstico por logs. O contrato HTTP, os estados e o roteiro de apresentação estão na [documentação da Etapa 6](docs/etapa-06.md).
 
@@ -99,8 +99,8 @@ Troque o IP pelo endereço real do computador e selecione o dispositivo indicado
 1. Inicie a API e o aplicativo.
 2. Na aba Clientes, cadastre um tutor e seu pet. O telefone é opcional; quando informado, deve ter DDD e 10 ou 11 dígitos.
 3. Confira o cadastro e os detalhes do pet.
-4. Na Agenda, crie um agendamento para esse pet.
-5. Tente reservar o mesmo horário: a API deve rejeitar a operação.
+4. Em **⋮ → Profissionais**, cadastre um profissional; na Agenda, crie um agendamento para esse pet e responsável.
+5. Tente reservar um intervalo sobreposto para o mesmo profissional ou pet: a API deve rejeitar a operação.
 6. Edite o cliente e o agendamento. Confira os nomes atualizados nas duas abas.
 7. Tente excluir o cliente com agendamento: a API deve bloquear a exclusão.
 8. Exclua o agendamento e depois o cliente, confirmando os diálogos.
@@ -128,13 +128,13 @@ Um ponto marca os dias com agendamentos; toque em uma data para ver seus atendim
 
 Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, início e término, duração, serviço, espécie, raça e porte. O status aparece no cartão e pode ser alterado na ficha: **Agendado**, **Em atendimento**, **Concluído** ou **Cancelado**. Cancelar pede confirmação, mantém o registro no histórico e libera seu intervalo; reativar um cancelado exige que o intervalo esteja livre. **Editar** abre o formulário; **Excluir** pede confirmação e remove o registro. As alterações exigem conexão; a consulta usa os dados locais já carregados quando offline.
 
-**Novo Agendamento** utiliza o dia selecionado e oferece horários livres com início e término. O serviço precisa caber no expediente e não sobrepor outro atendimento, mesmo quando começam em minutos diferentes. Um atendimento pode começar exatamente quando o anterior termina. O seletor sugere inícios a cada 15 minutos; **Escolher horário** permite informar outro minuto, sujeito às mesmas regras. Para hoje, tenta o próximo minuto; para outro dia, tenta 09:00 e, se necessário, sugere o primeiro horário livre. Após salvar, a agenda acompanha a data informada. Dias passados continuam disponíveis para consulta e edição; novos agendamentos no passado são recusados.
+**Novo Agendamento** utiliza o dia selecionado e oferece horários livres com início e término. O serviço precisa caber no expediente e não sobrepor outro atendimento do profissional ou pet selecionados, mesmo quando começam em minutos diferentes. Um atendimento pode começar exatamente quando o anterior termina. O seletor sugere inícios a cada 15 minutos; **Escolher horário** permite informar outro minuto, sujeito às mesmas regras. Para hoje, tenta o próximo minuto; para outro dia, tenta 09:00 e, se necessário, sugere o primeiro horário livre. Após salvar, a agenda acompanha a data informada. Dias passados continuam disponíveis para consulta e edição; novos agendamentos no passado são recusados.
 
 As marcações e a lista são atualizadas após criar, editar, excluir ou usar **⋮ → Atualizar dados**. Não há uma consulta à API por clique em cada data. Os menus de atualização e importação permanecem disponíveis.
 
 ## Funcionamento e serviços
 
-Em **⋮ → Configurar agenda**, ajuste os dias de funcionamento, abertura e fechamento. Os valores iniciais continuam sendo segunda a sábado, das **08:00 às 18:00**. O expediente é o mesmo nos dias escolhidos, com capacidade de um atendimento por vez. A duração é editada exclusivamente no catálogo, em **⋮ → Serviços**.
+Em **⋮ → Configurar agenda**, ajuste os dias de funcionamento, abertura e fechamento. Os valores iniciais continuam sendo segunda a sábado, das **08:00 às 18:00**. O expediente é o mesmo nos dias escolhidos e se aplica a todos os profissionais. A duração é editada exclusivamente no catálogo, em **⋮ → Serviços**.
 
 O catálogo permite cadastrar, editar, ativar e desativar serviços, com nome, duração e preço padrão opcional. **Banho**, **Tosa** e **Banho e Tosa** são preservados, aproveitando as durações já configuradas no servidor (60, 60 e 120 minutos quando não há configuração anterior). Os preços começam **sem informação**. Desativar pede confirmação, retira o serviço dos novos agendamentos e preserva os registros anteriores. A edição desses atendimentos permite manter o serviço inativo.
 
@@ -147,6 +147,24 @@ Novos agendamentos usam o catálogo de serviços ativos para sugerir horários e
 Ao reiniciar a API, a migração cria o catálogo e acrescenta colunas aos agendamentos sem recriar seus registros. Clientes, pets, fotos locais, cuidados, preferências, identificadores, relacionamentos, horários, status e recibos de importação são preservados. Agendamentos antigos e importados da Etapa 4 continuam sem preço. As durações antigas são transferidas da configuração para o catálogo, que passa a ser sua única fonte atual. Caches anteriores continuam legíveis; o cache SQLite permite consulta do catálogo e dos valores históricos sem conexão. Gravações continuam exigindo a API.
 
 Para testar, cadastre um serviço com duração e preço, faça um agendamento e depois altere o catálogo. Confira que o atendimento mantém seus valores; crie outro para conferir os valores novos. Desative o serviço, verifique sua ausência nas novas seleções e edite o atendimento anterior mantendo o serviço. Confira também preço vazio, preço zero, duplicidade de nomes, conflitos por duração e consulta offline.
+
+## Profissionais e disponibilidade
+
+Em **⋮ → Profissionais**, cadastre e edite nomes ou ative/desative o profissional, com confirmação contextual. Os nomes são obrigatórios, têm limite de 120 caracteres e espaços normalizados. Duplicidades são recusadas ignorando maiúsculas, acentos e espaços repetidos, inclusive entre inativos. Desativar preserva o identificador e os vínculos existentes. Todos os profissionais usam o expediente geral e podem executar todos os serviços ativos; não há escalas individuais, especialidades, contas ou comissões.
+
+Novos agendamentos exigem um profissional ativo. Quando há somente um, ele é selecionado automaticamente ao abrir, sem gerar sozinho uma confirmação de descarte. Com vários ativos, escolha o responsável. Sem ativos, o formulário oferece acesso ao cadastro. Na edição, o responsável atual é carregado; um inativo já vinculado pode ser mantido, mas não atribuído a outros atendimentos. Trocar o responsável não altera o nome, a duração ou o preço histórico do serviço.
+
+A disponibilidade considera o intervalo completo: o mesmo profissional e o mesmo pet não podem ter atendimentos sobrepostos. Profissionais diferentes podem atender pets diferentes simultaneamente. Um atendimento pode começar exatamente quando o anterior termina. Cancelados liberam o intervalo e a reativação confere os conflitos novamente. As sugestões são recalculadas ao selecionar profissional, pet, serviço ou data. As mesmas regras são verificadas na API, dentro da transação que grava o atendimento.
+
+O filtro **Profissional** da Agenda começa em **Todos**, inclui os ativos e mantém inativos que tenham registros. Ele afeta a lista diária, a contagem e as marcações do calendário, preservando a data escolhida e a visão semanal/mensal. O responsável aparece discretamente na lista diária e nos detalhes. Clientes, pets e históricos permanecem disponíveis normalmente.
+
+**Registros antigos não recebem responsáveis automaticamente.** A migração cria o cadastro vazio e acrescenta um vínculo opcional aos atendimentos existentes, sem recriá-los. Enquanto um atendimento estiver **Sem profissional definido**, seu intervalo bloqueia todos os profissionais. Ele continua consultável e editável; ao atribuir um responsável na edição, passa a ocupar somente a agenda dele, mantendo a proteção do mesmo pet. Cancelamentos continuam liberando esses intervalos. Registros importados da Etapa 4 também permanecem sem responsável.
+
+Profissionais, vínculos e nomes são incluídos no estado compartilhado e no cache SQLite. Caches anteriores sem esses campos continuam legíveis; sem conexão, a consulta e o filtro funcionam e as gravações ficam bloqueadas. Fotos locais, cuidados, preferências e valores históricos dos serviços são preservados.
+
+**Após atualizar esta versão, reinicie a API** (`Ctrl+C` no terminal do backend e `npm.cmd start` novamente) para carregar as rotas de profissionais e aplicar a migração. Depois use **⋮ → Atualizar dados** no app.
+
+Para testar, cadastre dois profissionais e tente reservar o mesmo horário: pets diferentes com responsáveis diferentes podem atender juntos; repetir o profissional ou o pet deve gerar conflito. Experimente cancelar e reativar, filtrar a Agenda, desativar um responsável e editar seu atendimento anterior. Confira também a atribuição de responsável a um registro antigo sem profissional e a consulta offline.
 
 ## Clientes, novos pets e histórico
 
@@ -233,6 +251,14 @@ flutter test integration_test/servicos_cache_test.dart -d emulator-5554
 
 O teste usa API simulada e bancos temporários exclusivos. Não acessa o servidor ou os dados pessoais do aplicativo. Substitua o identificador pelo apresentado em `flutter devices`, quando necessário.
 
+Para conferir profissionais e vínculos no cache SQLite real do Android, incluindo caches antigos:
+
+```powershell
+flutter test integration_test/profissionais_cache_test.dart -d emulator-5554
+```
+
+Esse teste usa bancos temporários e API simulada, sem acessar dados pessoais. Após testes de integração, execute `flutter run` novamente para abrir o app normal.
+
 Para conferir o autocomplete no Android e gerar uma captura, use um emulador de testes, dentro de `src`:
 
 ```powershell
@@ -249,7 +275,8 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - Consulta dos detalhes e histórico de atendimentos dos pets.
 - Cuidados e restrições e preferências e observações opcionais por pet, com consulta offline e cuidados atuais na ficha do agendamento.
 - Foto opcional do pet pela galeria, com troca, remoção e atualização compartilhada nos detalhes e na Agenda.
-- Agenda semanal compacta com calendário mensal expansível, lista diária, status dos atendimentos, horários disponíveis e prevenção de sobreposição por duração.
+- Agenda semanal compacta com calendário mensal expansível, filtro por profissional, lista diária, status e horários disponíveis considerando duração, profissional e pet.
+- Cadastro simples de profissionais, ativação/desativação e atribuição nos agendamentos, preservando os registros antigos sem responsável.
 - Catálogo simples de serviços com duração, preço padrão opcional e ativação/desativação, preservando os valores previstos dos atendimentos existentes.
 - Configuração compartilhada dos dias e horários de funcionamento, compatível com a duração dos serviços ativos.
 - Exclusão de clientes sem agendamentos, com remoção dos pets em cascata.
@@ -264,7 +291,7 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - As gravações exigem conexão com a API. O cache pode estar desatualizado e é separado por endereço do backend.
 - Sem autenticação e sem separação por usuário; a API é uma primeira versão acadêmica para ambiente de desenvolvimento.
 - Cada formulário cadastra ou edita um pet. Para cadastrar outros animais no mesmo tutor, use **Adicionar pet**. Para editar outro pet, escolha-o nos detalhes e toque em **Editar pet**.
-- O expediente é um intervalo contínuo nos dias escolhidos, sem pausa de almoço, feriados ou capacidade por funcionário.
+- O expediente é um intervalo contínuo comum a todos os profissionais, sem pausa de almoço, feriados, escalas individuais ou controle de equipamentos.
 - Desinstalar o app ou limpar seu armazenamento remove o cache e a identidade de importação. Não repita a importação após esse procedimento sem verificar os dados no servidor.
 - O arquivo SQLite não possui criptografia adicional implementada pela aplicação.
 

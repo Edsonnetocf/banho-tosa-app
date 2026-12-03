@@ -8,18 +8,23 @@ import 'foto_pet.dart';
 class AgendamentoTile extends StatelessWidget {
   final Agendamento agendamento;
   final String? caminhoFoto;
+  final String? profissionalNome;
   final VoidCallback onTap;
 
   const AgendamentoTile({
     super.key,
     required this.agendamento,
     this.caminhoFoto,
+    this.profissionalNome,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final a = agendamento;
+    final responsavel = a.profissionalId == null
+        ? 'Sem profissional definido'
+        : 'Profissional: ${profissionalNome ?? a.profissionalNome ?? 'indisponível'}';
     final hora =
         '${a.dataHora.hour.toString().padLeft(2, '0')}:${a.dataHora.minute.toString().padLeft(2, '0')}';
     return Card(
@@ -58,6 +63,10 @@ class AgendamentoTile extends StatelessWidget {
                             ],
                           ),
                           Text(a.servico),
+                          Text(
+                            responsavel,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                           Text(
                             a.clienteNome,
                             style: TextStyle(
@@ -104,6 +113,10 @@ class AgendamentoTile extends StatelessWidget {
                                       .colorScheme
                                       .onSurfaceVariant,
                                 ),
+                          ),
+                          Text(
+                            responsavel,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                           const SizedBox(height: 6),
                           StatusAgendamentoBadge(status: a.status),

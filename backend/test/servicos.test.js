@@ -13,6 +13,12 @@ describe('Catálogo de serviços e preços previstos', () => {
   let db, servidor, url, petId;
   const banho = { nome: 'Banho', duracao_minutos: 60, preco_centavos: null };
   async function req(method, caminho, body) {
+    // Responsável explícito da fixture; o banco real não cria profissionais iniciais.
+    if (method === 'POST' && caminho === '/agendamentos' && body?.profissional_id === undefined) {
+      let p = db.prepare('SELECT id FROM profissionais LIMIT 1').get();
+      if (!p) p = { id: Number(db.prepare("INSERT INTO profissionais(nome, nome_chave) VALUES ('Profissional Teste', 'profissional teste')").run().lastInsertRowid) };
+      body = { ...body, profissional_id: p.id };
+    }
     const r = await fetch(url + caminho, { method, headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: r.status, body: await r.json(), location: r.headers.get('location') };

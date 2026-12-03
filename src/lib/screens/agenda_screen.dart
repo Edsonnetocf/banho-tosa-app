@@ -25,11 +25,22 @@ class _AgendaScreenState extends State<AgendaScreen> {
   DateTime? _focado;
   bool _interagiu = false;
   bool _mesAberto = false;
+  int? _profissionalFiltro;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final hoje = diaAgenda(AppScope.read(context).agoraAgendamento);
+    final repo = AppScope.read(context);
+    if (_profissionalFiltro != null &&
+        !repo.profissionais.any(
+          (p) =>
+              p.id == _profissionalFiltro &&
+              (p.ativo ||
+                  repo.agendamentos.any((a) => a.profissionalId == p.id)),
+        )) {
+      _profissionalFiltro = null;
+    }
     // Ajusta a referência inicial quando a primeira resposta sincroniza o relógio.
     if (_selecionado == null || (!_interagiu && _selecionado != hoje)) {
       _selecionado = hoje;
@@ -120,7 +131,19 @@ class _AgendaScreenState extends State<AgendaScreen> {
   @override
   Widget build(BuildContext context) {
     final repo = AppScope.of(context);
-    final dias = agruparAgenda(repo.agendamentos);
+    final profissionais = repo.profissionais
+        .where(
+          (p) =>
+              p.ativo || repo.agendamentos.any((a) => a.profissionalId == p.id),
+        )
+        .toList();
+    final dias = agruparAgenda(
+      repo.agendamentos.where(
+        (a) =>
+            _profissionalFiltro == null ||
+            a.profissionalId == _profissionalFiltro,
+      ),
+    );
     final doDia = dias[_selecionado!] ?? const <Agendamento>[];
     final data = DateFormat("EEEE, d 'de' MMMM", 'pt_BR').format(_selecionado!);
     return Scaffold(
@@ -142,6 +165,60 @@ class _AgendaScreenState extends State<AgendaScreen> {
           child: CustomScrollView(
             key: const ValueKey('rolagem_agenda'),
             slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: DropdownButtonFormField<String>(
+                    key: ValueKey(
+                      'filtro_profissional_${_profissionalFiltro}_${profissionais.map((p) => p.id).join(',')}',
+                    ),
+                    initialValue: _profissionalFiltro?.toString() ?? 'todos',
+                    isExpanded: true,
+                    isDense: MediaQuery.textScalerOf(context).scale(16) <= 22,
+                    decoration: const InputDecoration(
+                      labelText: 'Profissional',
+                    ),
+                    // Dimensiona o filtro pelo rótulo selecionado, sem reservar
+                    // a altura de nomes longos que estão apenas no menu.
+                    selectedItemBuilder: (_) => [
+                      _profissionalFiltro == null
+                          ? const Text('Todos')
+                          : const SizedBox.shrink(),
+                      for (final p in profissionais)
+                        _profissionalFiltro == p.id
+                            ? Text(
+                                '${p.nome}${p.ativo ? '' : ' (inativo)'}',
+                                maxLines:
+                                    MediaQuery.textScalerOf(context).scale(16) >
+                                        22
+                                    ? 3
+                                    : 1,
+                                overflow: TextOverflow.ellipsis,
+                              )
+                            : const SizedBox.shrink(),
+                    ],
+                    items: [
+                      const DropdownMenuItem(
+                        value: 'todos',
+                        child: Text('Todos'),
+                      ),
+                      for (final p in profissionais)
+                        DropdownMenuItem(
+                          value: '${p.id}',
+                          child: Text(
+                            '${p.nome}${p.ativo ? '' : ' (inativo)'}',
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    onChanged: (valor) => setState(() {
+                      _profissionalFiltro = int.tryParse(valor ?? '');
+                      _interagiu = true;
+                    }),
+                  ),
+                ),
+              ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -210,6 +287,7 @@ class _AgendaScreenState extends State<AgendaScreen> {
                       key: ValueKey('agendamento_${a.id}'),
                       agendamento: a,
                       caminhoFoto: repo.fotos.caminhoPara(a.petId ?? -1),
+                      profissionalNome: repo.nomeProfissional(a),
                       onTap: () => _detalhes(a),
                     );
                   },
