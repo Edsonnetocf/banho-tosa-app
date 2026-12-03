@@ -72,7 +72,7 @@ class CenarioInformacoes {
     fotos: fotosTeste(),
     galeria: GaleriaTeste(),
     api: ApiClient(
-      baseUrl: 'http://teste/api',
+      baseUrl: 'https://teste.invalid/api',
       client: MockClient((r) async {
         if (!online) throw http.ClientException('Sem rede');
         String? location;

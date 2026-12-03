@@ -18,6 +18,29 @@ O servidor é a fonte dos dados graváveis. O aplicativo recebe um estado comple
 
 O banco antigo `banho_tosa.db` permanece preservado. A importação para o servidor é iniciada pelo usuário e ocorre em uma transação, com remapeamento de IDs e controle de repetição. Veja [a documentação da Etapa 5](docs/etapa-05.md).
 
+## Segurança, testes e qualidade — Etapa 8
+
+A [documentação da Etapa 8](docs/etapa-08.md) distingue as evidências existentes no commit `4482e9a` das melhorias desta entrega. Ela contém o inventário dos dados, as regras de rede e backup, os módulos testados, os resultados e as limitações da medição. O [relatório de cobertura registrado](docs/etapa-08-cobertura.json) identifica todos os arquivos da biblioteca Flutter.
+
+O Wikidata usa HTTPS. A conexão com o backend exige HTTPS, com exceção de **HTTP em debug** para `localhost`, loopback (`127.0.0.0/8` e `::1`) e IPv4 privado (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`). Isso preserva `10.0.2.2:3000` no emulador e o teste em aparelho físico com o IPv4 local do computador. Nomes arbitrários da LAN, credenciais na URL, consulta/fragmento na URL base e redirecionamentos automáticos são recusados. Profile/release exigem HTTPS mesmo para destinos locais. A validação normal dos certificados permanece ativa.
+
+A API é acadêmica, **sem autenticação** e sem isolamento por usuário: deve permanecer em ambiente controlado. Não existem tokens ou chaves de serviços utilizados pelo aplicativo. `API_BASE_URL` é configuração pública, não um segredo. O app não envia dados de tutores/pets ao Wikidata. Logs de desenvolvimento não incluem corpos HTTP ou cadastros, e são desativados fora de debug.
+
+Cache SQLite e fotos ficam no armazenamento privado do app, **sem criptografia implementada pelo aplicativo**. As regras Android desta etapa impedem backup automático e transferência gerenciada dos dados privados. Elas não apagam os arquivos já existentes no aparelho, o banco do servidor ou os originais da galeria, nem removem cópias antigas eventualmente mantidas pelo sistema. Fotos, cache e identidade de importação não devem ser considerados recuperáveis por backup automático após reinstalar ou trocar de aparelho.
+
+O critério operacional adotado é **cobertura de linhas da biblioteca Flutter, mínimo de 70%**, pois o enunciado não especifica a métrica. Dentro de `src`, com as dependências existentes disponíveis:
+
+```powershell
+$env:FLUTTER_WINDOWS='false'
+flutter analyze --no-pub --fatal-infos --fatal-warnings
+flutter test --no-pub --coverage
+dart run tool/verificar_cobertura.dart --minimo=70 --json=build/qualidade/cobertura.json
+```
+
+A ferramenta informa numerador, denominador e inventário, e retorna código 1 para cobertura insuficiente, relatório inconsistente ou inventário incompleto. Módulos legados sem testes continuam no denominador; não foram movidos ou excluídos para elevar o percentual. O enum exclusivamente declarativo é identificado separadamente e seu conteúdo é conferido. Testes de ferramentas, código nativo, SDK, dependências e backend não são somados à métrica da biblioteca do app.
+
+**Testes Android:** use sempre `--no-uninstall`. Neste SDK, `flutter test` desinstala o app por padrão ao encerrar integrações, inclusive após falhas de build. A opção preserva a instalação e seus dados; o alvo de testes ainda substitui temporariamente o executável. Use somente testes com armazenamento temporário e, depois, reabra o app normal com `flutter run`.
+
 ## Estrutura
 
 ```text
@@ -272,7 +295,7 @@ O teste `integration_test/fluxo_backend_test.dart` deve usar uma API com banco e
 Para verificar o cache SQLite de cuidados e preferências no Android, execute em `src` (substitua o identificador do dispositivo quando necessário):
 
 ```powershell
-flutter test integration_test/informacoes_pet_cache_test.dart -d emulator-5554
+flutter test --no-uninstall integration_test/informacoes_pet_cache_test.dart -d emulator-5554
 ```
 
 Esse teste usa API simulada e bancos temporários exclusivos. Confere cache antigo, edição, reabertura offline e limpeza dos campos, sem acessar o backend real. Depois dos testes de integração, execute `flutter run` novamente para abrir o aplicativo normal.
@@ -280,7 +303,7 @@ Esse teste usa API simulada e bancos temporários exclusivos. Confere cache anti
 Para verificar o catálogo, caches antigos e preços históricos no SQLite real do Android:
 
 ```powershell
-flutter test integration_test/servicos_cache_test.dart -d emulator-5554
+flutter test --no-uninstall integration_test/servicos_cache_test.dart -d emulator-5554
 ```
 
 O teste usa API simulada e bancos temporários exclusivos. Não acessa o servidor ou os dados pessoais do aplicativo. Substitua o identificador pelo apresentado em `flutter devices`, quando necessário.
@@ -288,7 +311,7 @@ O teste usa API simulada e bancos temporários exclusivos. Não acessa o servido
 Para conferir profissionais e vínculos no cache SQLite real do Android, incluindo caches antigos:
 
 ```powershell
-flutter test integration_test/profissionais_cache_test.dart -d emulator-5554
+flutter test --no-uninstall integration_test/profissionais_cache_test.dart -d emulator-5554
 ```
 
 Esse teste usa bancos temporários e API simulada, sem acessar dados pessoais. Após testes de integração, execute `flutter run` novamente para abrir o app normal.
@@ -304,7 +327,7 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 Para conferir os horários reais, observações e compatibilidade com caches antigos no SQLite real do Android:
 
 ```powershell
-flutter test integration_test/atendimento_cache_test.dart -d emulator-5554
+flutter test --no-uninstall integration_test/atendimento_cache_test.dart -d emulator-5554
 ```
 
 Esse teste usa API simulada e banco temporário exclusivo; não acessa o servidor real nem os dados pessoais. Após o teste, reabra o app normal com `flutter run -d emulator-5554`.

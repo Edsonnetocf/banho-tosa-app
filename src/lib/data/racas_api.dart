@@ -42,16 +42,20 @@ ORDER BY ?nome
 
   Future<List<String>> consultar() async {
     try {
+      final pedido = http.Request(
+        'GET',
+        endpoint.replace(
+          queryParameters: {'query': consulta, 'format': 'json'},
+        ),
+      )..followRedirects = false;
+      pedido.headers.addAll({
+        'Accept': 'application/sparql-results+json',
+        'User-Agent':
+            'BanhoTosaApp/1.0 (https://github.com/Edsonnetocf/banho-tosa-app)',
+      });
       final resposta = await _client
-          .get(
-            endpoint.replace(
-              queryParameters: {'query': consulta, 'format': 'json'},
-            ),
-            headers: {
-              'Accept': 'application/sparql-results+json',
-              'User-Agent': 'BanhoTosaApp/1.0 (https://github.com/Edsonnetocf/banho-tosa-app)',
-            },
-          )
+          .send(pedido)
+          .then(http.Response.fromStream)
           .timeout(timeout);
       if (resposta.statusCode != 200) {
         throw RacasException('Consulta de raças: HTTP ${resposta.statusCode}.');

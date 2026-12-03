@@ -19,7 +19,7 @@ void main() {
       final pasta = await Directory.systemTemp.createTemp(
         'catalogo-cache-teste-',
       );
-      const servidor = 'http://catalogo-teste/api';
+      const servidor = 'https://catalogo-teste.invalid/api';
       final estado = <String, Object?>{
         'clientes': [
           {

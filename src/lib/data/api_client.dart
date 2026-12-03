@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show kDebugMode;
+
+import '../utils/configuracao_api.dart';
 
 class ApiException extends StateError {
   final bool indisponivel;
@@ -68,8 +71,14 @@ class ApiClient {
     String caminho, [
     Map<String, Object?>? corpo,
   ]) async {
+    final erroEndereco = validarEnderecoApi(baseUrl, depuracao: kDebugMode);
+    if (erroEndereco != null) {
+      throw ApiException(erroEndereco, codigo: 'CONFIGURACAO_API');
+    }
     try {
       final request = http.Request(metodo, Uri.parse('$baseUrl$caminho'));
+      // Uma resposta redirecionada não pode trocar o transporte ou o destino.
+      request.followRedirects = false;
       request.headers['Accept'] = 'application/json';
       if (corpo != null) {
         request.headers['Content-Type'] = 'application/json; charset=utf-8';
@@ -79,6 +88,12 @@ class ApiClient {
           .send(request)
           .then(http.Response.fromStream)
           .timeout(timeout);
+      if (resposta.statusCode >= 300 && resposta.statusCode < 400) {
+        throw ApiException(
+          'A API redirecionou a conexão. Configure seu endereço final seguro.',
+          codigo: 'REDIRECIONAMENTO_API',
+        );
+      }
       _sincronizarRelogio(resposta.headers['x-servidor-agora']);
       final dados = jsonDecode(utf8.decode(resposta.bodyBytes));
       if (resposta.statusCode < 200 || resposta.statusCode >= 300) {

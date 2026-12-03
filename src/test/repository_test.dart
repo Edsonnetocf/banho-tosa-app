@@ -89,14 +89,14 @@ void main() {
     'cache pode ser reaberto offline, mas nenhuma gravação é enviada',
     () async {
       final local = MemoriaLocal();
-      local.caches['http://teste/api'] = estado();
+      local.caches['https://teste.invalid/api'] = estado();
       var chamadas = 0;
       final repo = AppRepository(
         fotos: fotosTeste(),
         galeria: GaleriaTeste(),
         local: local,
         api: ApiClient(
-          baseUrl: 'http://teste/api',
+          baseUrl: 'https://teste.invalid/api',
           client: MockClient((r) async {
             chamadas++;
             throw http.ClientException('Offline');
@@ -115,13 +115,13 @@ void main() {
   );
   test('cache de outro servidor não é exibido', () async {
     final local = MemoriaLocal();
-    local.caches['http://outro/api'] = estado();
+    local.caches['https://outro.invalid/api'] = estado();
     final repo = AppRepository(
       fotos: fotosTeste(),
       galeria: GaleriaTeste(),
       local: local,
       api: ApiClient(
-        baseUrl: 'http://teste/api',
+        baseUrl: 'https://teste.invalid/api',
         client: MockClient((_) async => throw http.ClientException('Offline')),
       ),
     );

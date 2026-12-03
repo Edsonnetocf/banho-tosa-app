@@ -23,7 +23,7 @@ void main() {
       final pasta = await Directory.systemTemp.createTemp(
         'cuidados-pet-cache-',
       );
-      const servidor = 'http://teste/api';
+      const servidor = 'https://teste.invalid/api';
       final pets = <Map<String, Object?>>[
         {
           'id': 11,

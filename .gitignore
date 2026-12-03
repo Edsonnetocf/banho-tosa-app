@@ -3,3 +3,14 @@
 
 # Banco de dados gerado durante a execução
 /backend/data/
+
+# Configurações privadas e chaves: exemplos públicos podem ser versionados.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore

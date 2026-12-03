@@ -48,7 +48,7 @@ void main() {
       final pasta = await Directory.systemTemp.createTemp('galeria-pet-teste-');
       final galeria = GaleriaRegistrada();
       final fotos = FotosPetRepository(
-        servidor: 'http://teste/api',
+        servidor: 'https://teste.invalid/api',
         store: FotosPetStoreLocal(diretorio: pasta.path),
       );
       final snapshot = {
@@ -76,7 +76,7 @@ void main() {
         galeria: galeria,
         local: MemoriaLocal(),
         api: ApiClient(
-          baseUrl: 'http://teste/api',
+          baseUrl: 'https://teste.invalid/api',
           client: MockClient(
             (_) async => http.Response(
               jsonEncode(snapshot),

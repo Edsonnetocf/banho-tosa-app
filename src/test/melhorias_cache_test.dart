@@ -43,7 +43,7 @@ void main() {
         fotos: fotosTeste(),
         galeria: GaleriaTeste(),
         api: ApiClient(
-          baseUrl: 'http://teste/api',
+          baseUrl: 'https://teste.invalid/api',
           client: MockClient((_) async {
             if (!online) throw http.ClientException('Sem rede');
             return http.Response(
@@ -84,7 +84,7 @@ void main() {
         fotos: fotosTeste(),
         galeria: GaleriaTeste(),
         api: ApiClient(
-          baseUrl: 'http://teste/api',
+          baseUrl: 'https://teste.invalid/api',
           client: MockClient(
             (r) async => r.method == 'GET'
                 ? http.Response(
@@ -111,7 +111,7 @@ void main() {
       );
       expect(repo.configuracaoAgenda.abertura, 480);
       expect(
-        (local.caches['http://teste/api']!['configuracao_agenda']
+        (local.caches['https://teste.invalid/api']!['configuracao_agenda']
             as Map)['abertura'],
         '08:00',
       );

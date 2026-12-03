@@ -20,7 +20,7 @@ void main() {
       final pasta = await Directory.systemTemp.createTemp(
         'profissionais-cache-teste-',
       );
-      const servidor = 'http://profissionais-teste/api';
+      const servidor = 'https://profissionais-teste.invalid/api';
       final estado = <String, Object?>{
         'clientes': [
           {

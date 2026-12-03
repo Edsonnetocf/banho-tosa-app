@@ -63,9 +63,9 @@ class CenarioFotos {
     repo = AppRepository(
       local: MemoriaLocal(),
       galeria: galeria,
-      fotos: FotosPetRepository(servidor: 'http://teste/api', store: local),
+      fotos: FotosPetRepository(servidor: 'https://teste.invalid/api', store: local),
       api: ApiClient(
-        baseUrl: 'http://teste/api',
+        baseUrl: 'https://teste.invalid/api',
         agora: () => DateTime(2030, 1, 1),
         client: MockClient((r) async {
           if (r.method == 'POST' || r.method == 'PUT') {
