@@ -16,15 +16,18 @@ import 'profissionais_screen.dart';
 
 class NovoAgendamentoScreen extends StatefulWidget {
   final Agendamento? agendamento;
+  // Origem serve somente para preencher seleções de uma nova criação.
+  final Agendamento? origem;
   final DateTime? dataInicial;
   final ValueChanged<DateTime>? onSalvo;
 
   const NovoAgendamentoScreen({
     super.key,
     this.agendamento,
+    this.origem,
     this.dataInicial,
     this.onSalvo,
-  });
+  }) : assert(agendamento == null || origem == null);
 
   @override
   State<NovoAgendamentoScreen> createState() => _NovoAgendamentoScreenState();
@@ -86,16 +89,24 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     _observacoes = TextEditingController(text: agendamento?.observacoes ?? '')
       ..addListener(() => setState(() {}));
 
-    _petSelecionado = agendamento?.petId;
+    final origem = widget.origem;
+    _petSelecionado = agendamento?.petId ?? origem?.petId;
     final repo = AppScope.read(context);
     final ativos = repo.profissionais.where((p) => p.ativo).toList();
     _profissionalId = agendamento != null
         ? agendamento.profissionalId
+        : origem != null
+        ? ativos.where((p) => p.id == origem.profissionalId).firstOrNull?.id
         : ativos.length == 1
         ? ativos.single.id
         : null;
     _servicoId = agendamento != null
         ? repo.servicoDoAgendamento(agendamento).id
+        : origem != null
+        ? repo.servicos
+              .where((s) => s.id == origem.servicoId && s.ativo)
+              .firstOrNull
+              ?.id
         : repo.servicos.where((s) => s.ativo).firstOrNull?.id;
 
     final agora = AppScope.read(context).agoraAgendamento;
@@ -165,7 +176,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     final repo = AppScope.read(context);
     if (!_profissionalValido) return 'Selecione um profissional ativo.';
     if (_servico == null) {
-      return 'Cadastre ou ative um serviço no menu Serviços.';
+      return 'Selecione um serviço ativo.';
     }
     if (!_servico!.ativo && !mantemServico(_servico!, widget.agendamento)) {
       return 'Selecione um serviço ativo.';
@@ -437,6 +448,10 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                         helperText:
                             _semProfissionalPermitido && _profissionalId == null
                             ? 'Sem responsável, este horário fica reservado para todos.'
+                            : widget.origem != null && !_profissionalValido
+                            ? widget.origem!.profissionalId == null
+                                  ? 'O atendimento anterior não tem profissional definido. Selecione um profissional ativo.'
+                                  : 'O profissional anterior está indisponível. Selecione um profissional ativo.'
                             : null,
                         helperMaxLines: 6,
                       ),
@@ -495,6 +510,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                                 .toList();
                             setState(() {
                               if (!_editando &&
+                                  widget.origem == null &&
                                   _profissionalId == null &&
                                   ativos.length == 1) {
                                 _profissionalId = ativos.single.id;
@@ -516,9 +532,16 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                           ? _servicoId?.toString()
                           : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Serviço',
-                        border: OutlineInputBorder(),
+                        border: const OutlineInputBorder(),
+                        helperText:
+                            widget.origem != null && _servico?.ativo != true
+                            ? widget.origem!.servicoId == null
+                                  ? 'O atendimento anterior não tem identificador de serviço. Selecione um serviço ativo.'
+                                  : 'O serviço anterior está indisponível. Selecione um serviço ativo.'
+                            : null,
+                        helperMaxLines: 6,
                       ),
                       items: opcoesServicos
                           .map(
@@ -593,9 +616,13 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                         errorText: _erroHorario,
                         helperText: !_profissionalValido
                             ? 'Selecione um profissional para consultar horários.'
+                            : _servico == null
+                            ? 'Selecione um serviço para consultar horários.'
                             : opcoesHorario.isEmpty
                             ? 'Nenhum horário disponível nesta data.'
                             : null,
+                        helperMaxLines: 4,
+                        errorMaxLines: 4,
                       ),
                       items: [
                         for (final horario in opcoesHorario)
@@ -660,7 +687,9 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                           ? 'Aguarde a operação em andamento.'
                           : motivoGravacaoIndisponivel(repo) ??
                                 (_servico == null
-                                    ? 'Cadastre ou ative um serviço antes de agendar.'
+                                    ? repo.servicos.any((s) => s.ativo)
+                                          ? 'Selecione um serviço ativo.'
+                                          : 'Cadastre ou ative um serviço antes de agendar.'
                                     : !_profissionalValido
                                     ? 'Selecione um profissional ativo. Cadastre ou ative em Profissionais, se necessário.'
                                     : _petSelecionado == null

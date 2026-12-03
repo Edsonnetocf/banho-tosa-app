@@ -17,6 +17,14 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _aba = 0;
   bool _importando = false;
+  final _agenda = GlobalKey<AgendaScreenState>();
+
+  void _mostrarNovoAgendamento(DateTime data) {
+    Navigator.of(context).popUntil((rota) => rota.isFirst);
+    _agenda.currentState?.mostrarDia(data);
+    setState(() => _aba = 0);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -163,11 +171,17 @@ class _HomeShellState extends State<HomeShell> {
                       children: [
                         HeroMode(
                           enabled: _aba == 0,
-                          child: AgendaScreen(acoes: [_menuDados()]),
+                          child: AgendaScreen(
+                            key: _agenda,
+                            acoes: [_menuDados()],
+                          ),
                         ),
                         HeroMode(
                           enabled: _aba == 1,
-                          child: ClientesScreen(acoes: [_menuDados()]),
+                          child: ClientesScreen(
+                            acoes: [_menuDados()],
+                            onAgendadoNovamente: _mostrarNovoAgendamento,
+                          ),
                         ),
                       ],
                     )

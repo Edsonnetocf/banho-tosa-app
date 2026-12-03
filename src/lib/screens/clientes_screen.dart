@@ -12,8 +12,13 @@ import 'pet_detalhes_screen.dart';
 
 class ClientesScreen extends StatefulWidget {
   final List<Widget> acoes;
+  final ValueChanged<DateTime>? onAgendadoNovamente;
 
-  const ClientesScreen({super.key, this.acoes = const []});
+  const ClientesScreen({
+    super.key,
+    this.acoes = const [],
+    this.onAgendadoNovamente,
+  });
   @override
   State<ClientesScreen> createState() => _ClientesScreenState();
 }
@@ -96,7 +101,11 @@ class _ClientesScreenState extends State<ClientesScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => PetDetalhesScreen(pet: pet, cliente: cliente),
+        builder: (_) => PetDetalhesScreen(
+          pet: pet,
+          cliente: cliente,
+          onAgendadoNovamente: widget.onAgendadoNovamente,
+        ),
       ),
     );
   }

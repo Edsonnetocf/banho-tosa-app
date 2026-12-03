@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../data/app_scope.dart';
 import 'foto_pet.dart';
 import 'informacao_pet.dart';
+import 'acao_com_aviso.dart';
 import '../utils/preco.dart';
 
 class DetalhesAgendamento extends StatelessWidget {
@@ -140,6 +141,28 @@ class DetalhesAgendamento extends StatelessWidget {
                     texto: a.observacoes,
                   ),
                 const SizedBox(height: 20),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AcaoComAviso(
+                    motivo:
+                        motivoGravacaoIndisponivel(repo) ??
+                        (pet == null
+                            ? 'Este pet não está mais disponível no cadastro. Atualize os dados para conferir.'
+                            : null),
+                    onAtualizar: repo.offline && !repo.ocupado
+                        ? repo.atualizar
+                        : null,
+                    child: TextButton.icon(
+                      key: const ValueKey('agendar_novamente'),
+                      onPressed: repo.podeGravar && pet != null
+                          ? () => Navigator.pop(context, 'agendar_novamente')
+                          : null,
+                      icon: const Icon(Icons.event_repeat),
+                      label: const Text('Agendar novamente'),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 if (repo.podeGravar)
                   Wrap(
                     alignment: WrapAlignment.end,

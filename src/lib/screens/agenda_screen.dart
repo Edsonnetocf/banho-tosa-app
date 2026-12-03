@@ -17,15 +17,22 @@ class AgendaScreen extends StatefulWidget {
   final List<Widget> acoes;
   const AgendaScreen({super.key, this.acoes = const []});
   @override
-  State<AgendaScreen> createState() => _AgendaScreenState();
+  State<AgendaScreen> createState() => AgendaScreenState();
 }
 
-class _AgendaScreenState extends State<AgendaScreen> {
+class AgendaScreenState extends State<AgendaScreen> {
   DateTime? _selecionado;
   DateTime? _focado;
   bool _interagiu = false;
   bool _mesAberto = false;
   int? _profissionalFiltro;
+
+  // Ao retornar do histórico, apresenta o novo atendimento mesmo se o
+  // responsável escolhido não corresponder ao filtro anterior.
+  void mostrarDia(DateTime data) {
+    _profissionalFiltro = null;
+    _selecionar(data, recolher: true);
+  }
 
   @override
   void didChangeDependencies() {
@@ -124,8 +131,19 @@ class _AgendaScreenState extends State<AgendaScreen> {
   }
 
   Future<void> _detalhes(Agendamento agendamento) async {
-    final data = await abrirDetalhesAgendamento(context, agendamento);
-    if (mounted && data != null) _selecionar(data);
+    var novo = false;
+    final data = await abrirDetalhesAgendamento(
+      context,
+      agendamento,
+      onAgendadoNovamente: (_) => novo = true,
+    );
+    if (mounted && data != null) {
+      if (novo) {
+        mostrarDia(data);
+      } else {
+        _selecionar(data);
+      }
+    }
   }
 
   @override

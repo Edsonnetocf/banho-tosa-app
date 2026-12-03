@@ -7,8 +7,9 @@ import '../widgets/detalhes_agendamento.dart';
 
 Future<DateTime?> abrirDetalhesAgendamento(
   BuildContext context,
-  Agendamento agendamento,
-) async {
+  Agendamento agendamento, {
+  ValueChanged<DateTime>? onAgendadoNovamente,
+}) async {
   final acao = await showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
@@ -22,17 +23,33 @@ Future<DateTime?> abrirDetalhesAgendamento(
       .where((a) => a.id == agendamento.id)
       .firstOrNull;
   if (atual == null || !repo.podeGravar) return null;
-  if (acao == 'editar') {
+  if (acao == 'editar' || acao == 'agendar_novamente') {
+    final novo = acao == 'agendar_novamente';
+    if (novo &&
+        !repo.clientes.any((c) => c.pets.any((p) => p.id == atual.petId))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Este pet não está mais disponível no cadastro. Atualize os dados para conferir.',
+          ),
+        ),
+      );
+      return null;
+    }
     DateTime? salva;
     final salvou = await Navigator.push<bool>(
       context,
       MaterialPageRoute<bool>(
         builder: (_) => NovoAgendamentoScreen(
-          agendamento: atual,
+          agendamento: novo ? null : atual,
+          origem: novo ? atual : null,
           onSalvo: (data) => salva = data,
         ),
       ),
     );
+    if (salvou == true && salva != null && novo) {
+      onAgendadoNovamente?.call(salva!);
+    }
     return salvou == true ? salva : null;
   }
   if (acao == 'excluir') await _excluir(context, atual);

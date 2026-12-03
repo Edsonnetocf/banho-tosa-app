@@ -132,6 +132,18 @@ Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, iníc
 
 As marcações e a lista são atualizadas após criar, editar, excluir ou usar **⋮ → Atualizar dados**. Não há uma consulta à API por clique em cada data. Os menus de atualização e importação permanecem disponíveis.
 
+## Agendar novamente
+
+Na ficha do agendamento, inclusive quando aberta pelo histórico do pet, **Agendar novamente** é uma ação secundária. Ela abre **Novo Agendamento** com o mesmo pet e, pelos identificadores, o mesmo serviço e profissional quando ainda ativos. Opções inativas ou ausentes ficam sem seleção e pedem uma nova escolha com explicação; um serviço legado sem identificador não é associado pelo nome. Se o pet não estiver disponível no cadastro, a ação explica o bloqueio.
+
+O formulário começa pela data e pelo horário padrão de uma nova criação, usando o relógio comercial atual. Revise os seletores de data e horário; pet, serviço e profissional podem ser alterados normalmente. Nome, duração e preço vêm do catálogo atual, e a disponibilidade considera essas seleções. As observações da visita começam vazias. O preenchimento inicial não provoca confirmação de descarte; alterações feitas pelo usuário participam da proteção de saída.
+
+Somente **Confirmar Agendamento** envia a criação normal à API e gera outro identificador, com status Agendado e sem horários reais. O atendimento original é preservado integralmente, inclusive se concluído ou cancelado. Cuidados e preferências continuam vinculados ao pet. Após salvar, a Agenda apresenta o novo registro na data escolhida; ao partir do histórico, o aplicativo retorna à Agenda. O filtro de profissional volta para Todos para manter o novo registro visível.
+
+Não há endpoint de duplicação nem migração adicional. Continuam valendo horário futuro, expediente, conflitos por duração/profissional/pet e proteção contra envio repetido. Abrir ou descartar o formulário não grava dados. Offline, a ficha permanece consultável; a ação e o salvamento ficam bloqueados com explicação contextual e opção de atualizar.
+
+Para testar, use um concluído e um cancelado, altere o catálogo e confira os valores atuais no novo registro. Experimente serviço/profissional inativo, voltar sem salvar, conflitos de horário e consulta offline. Confira que o original mantém suas observações, valores previstos e marcações reais.
+
 ## Acompanhamento do atendimento
 
 A ficha do agendamento destaca somente a próxima ação. **Registrar chegada** mantém Agendado; **Iniciar atendimento** muda para Em atendimento; **Concluir atendimento** muda para Concluído; **Registrar retirada** mantém Concluído. O início exige chegada, a conclusão exige início e a retirada exige conclusão. Na Agenda, **Aguardando retirada** aparece somente quando há conclusão real registrada nesse fluxo e ainda não há retirada. Concluir não registra pagamento.
@@ -308,6 +320,7 @@ Esse teste usa API simulada e banco temporário exclusivo; não acessa o servido
 - Agenda semanal compacta com calendário mensal expansível, filtro por profissional, lista diária, status e horários disponíveis considerando duração, profissional e pet.
 - Cadastro simples de profissionais, ativação/desativação e atribuição nos agendamentos, preservando os registros antigos sem responsável.
 - Acompanhamento de chegada, início, término e retirada, com horários reais e observações por atendimento.
+- Agendar novamente a partir da ficha ou do histórico, aproveitando pet e seleções ativas com os valores atuais do catálogo.
 - Catálogo simples de serviços com duração, preço padrão opcional e ativação/desativação, preservando os valores previstos dos atendimentos existentes.
 - Configuração compartilhada dos dias e horários de funcionamento, compatível com a duração dos serviços ativos.
 - Exclusão de clientes sem agendamentos, com remoção dos pets em cascata.

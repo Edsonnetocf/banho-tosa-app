@@ -18,11 +18,13 @@ import 'cliente_form_screen.dart';
 class PetDetalhesScreen extends StatelessWidget {
   final Pet pet;
   final Cliente cliente;
+  final ValueChanged<DateTime>? onAgendadoNovamente;
 
   const PetDetalhesScreen({
     super.key,
     required this.pet,
     required this.cliente,
+    this.onAgendadoNovamente,
   });
 
   @override
@@ -182,7 +184,11 @@ class PetDetalhesScreen extends StatelessWidget {
                     ),
                   ),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => abrirDetalhesAgendamento(context, a),
+                  onTap: () => abrirDetalhesAgendamento(
+                    context,
+                    a,
+                    onAgendadoNovamente: onAgendadoNovamente,
+                  ),
                 ),
               ),
           ],

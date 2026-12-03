@@ -33,6 +33,7 @@ class CenarioAgenda {
   bool falharStatus = false;
   bool avisarDuplicidadePet = false;
   bool adicionarPetConcorrente = false;
+  Future<void> Function()? aguardarCriacao;
   Map<String, Object?> config = const ConfiguracaoAgenda().toMap();
   final servicos = Servico.doCacheAntigo(null).map((s) => s.toMap()).toList();
   final profissionais = <Map<String, Object?>>[
@@ -122,6 +123,9 @@ class CenarioAgenda {
           if (!conectado) throw http.ClientException('Sem rede');
           if (r.method != 'GET') {
             gravacoes.add(r);
+            if (r.method == 'POST' && r.url.path.endsWith('/agendamentos')) {
+              await aguardarCriacao?.call();
+            }
             if (r.url.path.contains('/profissionais')) {
               final dados = Map<String, Object?>.from(
                 jsonDecode(r.body) as Map,
