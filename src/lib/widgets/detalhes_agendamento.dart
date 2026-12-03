@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../data/app_scope.dart';
 import 'foto_pet.dart';
 import 'informacao_pet.dart';
+import '../utils/preco.dart';
 
 class DetalhesAgendamento extends StatelessWidget {
   final int agendamentoId;
@@ -176,6 +177,8 @@ class DetalhesAgendamento extends StatelessWidget {
                 ),
                 detalhe('Duração', '${a.duracaoMinutos} min'),
                 detalhe('Serviço', a.servico),
+                if (a.precoCentavos != null)
+                  detalhe('Preço previsto', formatarPreco(a.precoCentavos!)),
                 if (pet != null) ...[
                   detalhe('Espécie', pet.especie),
                   detalhe(

@@ -7,6 +7,8 @@ class Agendamento {
   final String petNome;
   final DateTime dataHora;
   final String servico;
+  final int? servicoId;
+  final int? precoCentavos;
   final StatusAgendamento status;
   final int duracaoMinutos;
   // Soma os componentes comerciais sem aplicar mudanças de fuso do aparelho.
@@ -25,6 +27,8 @@ class Agendamento {
     required this.petNome,
     required this.dataHora,
     required this.servico,
+    this.servicoId,
+    this.precoCentavos,
     this.status = StatusAgendamento.agendado,
     int? duracaoMinutos,
   }) : duracaoMinutos =
@@ -38,6 +42,8 @@ class Agendamento {
       petNome: map['pet_nome'] as String,
       dataHora: DateTime.parse(map['data_hora'] as String),
       servico: map['servico'] as String,
+      servicoId: map['servico_id'] as int?,
+      precoCentavos: map['preco_centavos'] as int?,
       status: StatusAgendamento.deCodigo(map['status']),
       duracaoMinutos: map['duracao_minutos'] as int?,
     );

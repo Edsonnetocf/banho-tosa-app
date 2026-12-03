@@ -10,6 +10,8 @@ import '../utils/informacoes_pet.dart';
 import '../models/cliente.dart';
 import '../models/pet.dart';
 import '../models/agendamento.dart';
+import '../models/servico.dart';
+import '../utils/preco.dart';
 import 'api_client.dart';
 import 'local_store.dart';
 import 'fotos_pet_repository.dart';
@@ -35,6 +37,7 @@ class AppRepository extends ChangeNotifier {
 
   List<Cliente> clientes = const [];
   List<Agendamento> agendamentos = const [];
+  List<Servico> servicos = const [];
   ConfiguracaoAgenda configuracaoAgenda = const ConfiguracaoAgenda();
   bool possuiDados = false;
   bool ocupado = false;
@@ -65,6 +68,15 @@ class AppRepository extends ChangeNotifier {
           : Map<String, Object?>.from(estado['configuracao_agenda'] as Map),
     );
     configuracaoAgenda = config;
+    servicos = List.unmodifiable(
+      estado['servicos'] == null
+          ? Servico.doCacheAntigo(
+              estado['configuracao_agenda'] as Map<String, Object?>?,
+            )
+          : (estado['servicos'] as List).map(
+              (s) => Servico.fromMap(Map<String, Object?>.from(s as Map)),
+            ),
+    );
     clientes = List.unmodifiable(novosClientes);
     agendamentos = List.unmodifiable(novosAgendamentos);
     atualizadoEm = DateTime.tryParse(estado['atualizado_em'] as String? ?? '');
@@ -309,8 +321,62 @@ class AppRepository extends ChangeNotifier {
   Future<void> salvarConfiguracaoAgenda(ConfiguracaoAgenda config) async {
     final erro = config.validar();
     if (erro != null) throw ApiException(erro);
+    if (servicos.any(
+      (s) => s.ativo && s.duracaoMinutos > config.fechamento - config.abertura,
+    )) {
+      throw ApiException(
+        'Os serviços ativos precisam caber no período de funcionamento. Ajuste suas durações em Serviços.',
+      );
+    }
     await _gravar('PUT', '/configuracao-agenda', config.toMap());
   }
+
+  Servico servicoDoAgendamento(Agendamento a) =>
+      servicos
+          .where(
+            (s) =>
+                a.servicoId != null ? s.id == a.servicoId : s.nome == a.servico,
+          )
+          .firstOrNull ??
+      Servico(
+        id: a.servicoId ?? -(a.id ?? 1),
+        nome: a.servico,
+        duracaoMinutos: a.duracaoMinutos,
+        precoCentavos: a.precoCentavos,
+        ativo: false,
+      );
+
+  Future<void> salvarServico({
+    int? id,
+    required String nome,
+    required int duracaoMinutos,
+    int? precoCentavos,
+  }) async {
+    nome = limparEspacos(nome);
+    final erro =
+        validarNomeServico(nome) ??
+        validarDuracaoServico(
+          '$duracaoMinutos',
+          configuracaoAgenda.fechamento - configuracaoAgenda.abertura,
+        );
+    if (erro != null) throw ApiException(erro);
+    if (precoCentavos != null &&
+        (precoCentavos < 0 || precoCentavos > maiorPrecoCentavos)) {
+      throw ApiException('Informe um preço válido em centavos.');
+    }
+    await _gravar(
+      id == null ? 'POST' : 'PUT',
+      id == null ? '/servicos' : '/servicos/$id',
+      {
+        'nome': nome,
+        'duracao_minutos': duracaoMinutos,
+        'preco_centavos': precoCentavos,
+      },
+    );
+  }
+
+  Future<void> alterarServicoAtivo(int id, bool ativo) =>
+      _gravar('PATCH', '/servicos/$id/ativo', {'ativo': ativo});
 
   Future<void> excluirCliente(int id) async {
     final ids = clientes
@@ -342,6 +408,7 @@ class AppRepository extends ChangeNotifier {
     required int petId,
     required DateTime dataHora,
     required String servico,
+    int? servicoId,
   }) async {
     final minuto = DateTime(
       dataHora.year,
@@ -358,10 +425,19 @@ class AppRepository extends ChangeNotifier {
       );
     }
     final anterior = agendamentos.where((a) => a.id == id).firstOrNull;
+    final selecionado = servicoId != null
+        ? servicos.where((s) => s.id == servicoId).firstOrNull
+        : anterior?.servico == servico
+        ? servicoDoAgendamento(anterior!)
+        : servicos.where((s) => s.nome == servico).firstOrNull;
+    if (selecionado == null ||
+        (!selecionado.ativo && !mantemServico(selecionado, anterior))) {
+      throw ApiException('Selecione um serviço ativo.');
+    }
     if (id == null || anterior != null) {
       final erroHorario = erroHorarioAgenda(
         inicio: minuto,
-        servico: servico,
+        servico: selecionado,
         config: configuracaoAgenda,
         agendamentos: agendamentos,
         agora: agoraAgendamento,
@@ -376,6 +452,7 @@ class AppRepository extends ChangeNotifier {
         'pet_id': petId,
         'data_hora': minuto.toIso8601String(),
         'servico': servico,
+        'servico_id': selecionado.id,
       },
     );
   }

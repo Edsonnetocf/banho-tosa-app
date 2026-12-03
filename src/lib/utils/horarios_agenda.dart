@@ -1,6 +1,7 @@
 import '../models/agendamento.dart';
 import '../models/configuracao_agenda.dart';
 import '../models/status_agendamento.dart';
+import '../models/servico.dart';
 import 'validacoes_cadastro.dart';
 
 DateTime horarioComponente(DateTime d) => DateTime.utc(
@@ -12,17 +13,23 @@ DateTime horarioComponente(DateTime d) => DateTime.utc(
   d.second,
   d.millisecond,
 );
-int duracaoAgendamento(
-  ConfiguracaoAgenda config,
-  String servico,
-  Agendamento? anterior,
-) => anterior?.servico == servico
+bool mantemServico(Servico servico, Agendamento? anterior) =>
+    anterior != null &&
+    (anterior.servicoId != null
+        ? anterior.servicoId == servico.id
+        : anterior.servico == servico.nome);
+int duracaoAgendamento(Servico servico, Agendamento? anterior) =>
+    mantemServico(servico, anterior)
     ? anterior!.duracaoMinutos
-    : config.duracoes[servico]!;
+    : servico.duracaoMinutos;
+int? precoAgendamento(Servico servico, Agendamento? anterior) =>
+    mantemServico(servico, anterior)
+    ? anterior!.precoCentavos
+    : servico.precoCentavos;
 
 String? erroHorarioAgenda({
   required DateTime inicio,
-  required String servico,
+  required Servico servico,
   required ConfiguracaoAgenda config,
   required Iterable<Agendamento> agendamentos,
   required DateTime agora,
@@ -35,9 +42,9 @@ String? erroHorarioAgenda({
   final mudou =
       anterior == null ||
       inicio != horarioComponente(anterior.dataHora) ||
-      servico != anterior.servico;
+      !mantemServico(servico, anterior);
   if (!mudou) return null;
-  final duracao = duracaoAgendamento(config, servico, anterior);
+  final duracao = duracaoAgendamento(servico, anterior);
   final minuto = inicio.hour * 60 + inicio.minute;
   if (!config.diasSemana.contains(inicio.weekday) ||
       minuto < config.abertura ||
@@ -60,7 +67,7 @@ String? erroHorarioAgenda({
 
 List<DateTime> horariosDisponiveis({
   required DateTime dia,
-  required String servico,
+  required Servico servico,
   required ConfiguracaoAgenda config,
   required Iterable<Agendamento> agendamentos,
   required DateTime agora,

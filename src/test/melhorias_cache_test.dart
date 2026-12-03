@@ -18,11 +18,13 @@ void main() {
       final local = MemoriaLocal();
       const config = ConfiguracaoAgenda(
         abertura: 540,
-        duracoes: {'Banho': 90, 'Tosa': 60, 'Banho e Tosa': 120},
       );
       final estado = {
         'clientes': [],
-        'configuracao_agenda': config.toMap(),
+        'configuracao_agenda': {
+          ...config.toMap(),
+          'duracoes': {'Banho': 90, 'Tosa': 60, 'Banho e Tosa': 120},
+        },
         'agendamentos': [
           {
             'id': 1,
@@ -61,6 +63,7 @@ void main() {
       expect(reaberto.offline, isTrue);
       expect(reaberto.podeGravar, isFalse);
       expect(reaberto.configuracaoAgenda.toMap(), config.toMap());
+      expect(reaberto.servicos.first.duracaoMinutos, 90);
       expect(reaberto.agendamentos.single.status, StatusAgendamento.concluido);
       expect(reaberto.agendamentos.single.duracaoMinutos, 75);
       await reaberto.fechar();

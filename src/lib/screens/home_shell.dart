@@ -1,4 +1,5 @@
 import 'configuracao_agenda_screen.dart';
+import 'servicos_screen.dart';
 
 import 'package:flutter/material.dart';
 
@@ -100,6 +101,11 @@ class _HomeShellState extends State<HomeShell> {
               builder: (_) => const ConfiguracaoAgendaScreen(),
             ),
           );
+        } else if (acao == 'servicos' && mounted) {
+          await Navigator.push(
+            context,
+            MaterialPageRoute<bool>(builder: (_) => const ServicosScreen()),
+          );
         } else if (acao == 'importar') {
           await _importar();
         }
@@ -114,6 +120,11 @@ class _HomeShellState extends State<HomeShell> {
           value: 'configurar',
           enabled: repo.possuiDados && !repo.ocupado && !_importando,
           child: const Text('Configurar agenda'),
+        ),
+        PopupMenuItem(
+          value: 'servicos',
+          enabled: repo.possuiDados && !repo.ocupado && !_importando,
+          child: const Text('Serviços'),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(

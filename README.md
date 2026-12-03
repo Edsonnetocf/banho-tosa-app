@@ -132,13 +132,21 @@ Toque em um atendimento para abrir sua ficha com foto do pet, tutor, data, iníc
 
 As marcações e a lista são atualizadas após criar, editar, excluir ou usar **⋮ → Atualizar dados**. Não há uma consulta à API por clique em cada data. Os menus de atualização e importação permanecem disponíveis.
 
-## Funcionamento e duração
+## Funcionamento e serviços
 
-Em **⋮ → Configurar agenda**, ajuste os dias de funcionamento, abertura, fechamento e duração de cada serviço. Os valores iniciais são segunda a sábado, das **08:00 às 18:00**, com **Banho: 60 min**, **Tosa: 60 min** e **Banho e Tosa: 120 min**. O mesmo expediente se aplica aos dias escolhidos; a capacidade é de um atendimento por vez.
+Em **⋮ → Configurar agenda**, ajuste os dias de funcionamento, abertura e fechamento. Os valores iniciais continuam sendo segunda a sábado, das **08:00 às 18:00**. O expediente é o mesmo nos dias escolhidos, com capacidade de um atendimento por vez. A duração é editada exclusivamente no catálogo, em **⋮ → Serviços**.
 
-A configuração fica no servidor e no cache local. A duração é registrada em cada agendamento: alterações nas configurações afetam novos agendamentos e edições que trocam o serviço. Os demais mantêm a duração registrada. Atualizar as configurações não remarca os atendimentos existentes.
+O catálogo permite cadastrar, editar, ativar e desativar serviços, com nome, duração e preço padrão opcional. **Banho**, **Tosa** e **Banho e Tosa** são preservados, aproveitando as durações já configuradas no servidor (60, 60 e 120 minutos quando não há configuração anterior). Os preços começam **sem informação**. Desativar pede confirmação, retira o serviço dos novos agendamentos e preserva os registros anteriores. A edição desses atendimentos permite manter o serviço inativo.
 
-Ao reiniciar a API com esta versão, a migração do SQLite ocorre em uma transação, preservando clientes, pets, IDs, horários e recibos de importação. Registros antigos recebem status **Agendado** e duração inicial de 60 min, ou 120 min para Banho e Tosa. Horários legados fora do expediente permanecem consultáveis e podem ser mantidos nas edições que não alteram a data nem o serviço. O cache antigo também continua legível.
+O nome aceita até 120 caracteres e tem espaços normalizados. Nomes duplicados são recusados, inclusive entre inativos, ignorando maiúsculas, acentos e espaços repetidos. A duração deve ficar entre 5 e 480 minutos e caber no expediente. Uma alteração do expediente também precisa acomodar todos os serviços ativos; serviços inativos são conferidos ao reativar.
+
+O preço é informado em reais, por exemplo `45,90`, com até duas casas decimais, sem valores negativos. Em branco significa **preço não informado**; `0,00` é um preço conhecido igual a zero. A API recebe `preco_centavos` como inteiro não negativo ou `null`, sem cálculos monetários com ponto flutuante. Os formulários protegem alterações não salvas, e ações bloqueadas oferecem explicação contextual.
+
+Novos agendamentos usam o catálogo de serviços ativos para sugerir horários e mostrar discretamente o **preço previsto**, quando informado. Cada agendamento registra o identificador do serviço e uma cópia do nome, duração e preço previstos naquele momento. Alterar o catálogo não modifica esses valores nos atendimentos existentes. Ao editar somente data, horário ou pet, os valores são mantidos; trocar o serviço aplica os valores atuais do novo serviço. O preço também aparece na ficha do agendamento, sem indicar pagamento ou dívida.
+
+Ao reiniciar a API, a migração cria o catálogo e acrescenta colunas aos agendamentos sem recriar seus registros. Clientes, pets, fotos locais, cuidados, preferências, identificadores, relacionamentos, horários, status e recibos de importação são preservados. Agendamentos antigos e importados da Etapa 4 continuam sem preço. As durações antigas são transferidas da configuração para o catálogo, que passa a ser sua única fonte atual. Caches anteriores continuam legíveis; o cache SQLite permite consulta do catálogo e dos valores históricos sem conexão. Gravações continuam exigindo a API.
+
+Para testar, cadastre um serviço com duração e preço, faça um agendamento e depois altere o catálogo. Confira que o atendimento mantém seus valores; crie outro para conferir os valores novos. Desative o serviço, verifique sua ausência nas novas seleções e edite o atendimento anterior mantendo o serviço. Confira também preço vazio, preço zero, duplicidade de nomes, conflitos por duração e consulta offline.
 
 ## Clientes, novos pets e histórico
 
@@ -217,6 +225,14 @@ flutter test integration_test/informacoes_pet_cache_test.dart -d emulator-5554
 
 Esse teste usa API simulada e bancos temporários exclusivos. Confere cache antigo, edição, reabertura offline e limpeza dos campos, sem acessar o backend real. Depois dos testes de integração, execute `flutter run` novamente para abrir o aplicativo normal.
 
+Para verificar o catálogo, caches antigos e preços históricos no SQLite real do Android:
+
+```powershell
+flutter test integration_test/servicos_cache_test.dart -d emulator-5554
+```
+
+O teste usa API simulada e bancos temporários exclusivos. Não acessa o servidor ou os dados pessoais do aplicativo. Substitua o identificador pelo apresentado em `flutter devices`, quando necessário.
+
 Para conferir o autocomplete no Android e gerar uma captura, use um emulador de testes, dentro de `src`:
 
 ```powershell
@@ -234,7 +250,8 @@ Esse teste consulta o Wikidata real (exige internet e disponibilidade do serviç
 - Cuidados e restrições e preferências e observações opcionais por pet, com consulta offline e cuidados atuais na ficha do agendamento.
 - Foto opcional do pet pela galeria, com troca, remoção e atualização compartilhada nos detalhes e na Agenda.
 - Agenda semanal compacta com calendário mensal expansível, lista diária, status dos atendimentos, horários disponíveis e prevenção de sobreposição por duração.
-- Configuração compartilhada do expediente e duração dos serviços, preservando a duração dos atendimentos existentes.
+- Catálogo simples de serviços com duração, preço padrão opcional e ativação/desativação, preservando os valores previstos dos atendimentos existentes.
+- Configuração compartilhada dos dias e horários de funcionamento, compatível com a duração dos serviços ativos.
 - Exclusão de clientes sem agendamentos, com remoção dos pets em cascata.
 - Feedback de carregamento, sucesso, erro e confirmação de exclusão.
 - Cache SQLite para consulta offline, com diagnóstico da conexão e da última atualização nos logs de desenvolvimento.

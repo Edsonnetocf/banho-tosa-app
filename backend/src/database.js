@@ -2,6 +2,8 @@ import { configuracaoPadrao, lerConfiguracao } from './agenda.js';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { listarServicos, servicosIniciais } from './servicos.js';
+import { chaveNome } from './validacoes.js';
 
 export function abrirBanco(caminho) {
   if (caminho !== ':memory:') {
@@ -86,6 +88,37 @@ export function abrirBanco(caminho) {
   db.exec(`CREATE INDEX IF NOT EXISTS idx_agendamentos_intervalo ON agendamentos(data_hora, status);
     CREATE TABLE IF NOT EXISTS configuracao_agenda (id INTEGER PRIMARY KEY CHECK(id = 1), dados TEXT NOT NULL);`);
   db.prepare('INSERT OR IGNORE INTO configuracao_agenda(id, dados) VALUES (1, ?)').run(JSON.stringify(configuracaoPadrao));
+  executarTransacao(db, () => {
+    db.exec(`CREATE TABLE IF NOT EXISTS servicos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nome TEXT NOT NULL, nome_chave TEXT NOT NULL UNIQUE,
+      duracao_minutos INTEGER NOT NULL CHECK(duracao_minutos BETWEEN 5 AND 480),
+      preco_centavos INTEGER CHECK(preco_centavos IS NULL OR (typeof(preco_centavos) = 'integer' AND preco_centavos >= 0)),
+      ativo INTEGER NOT NULL DEFAULT 1 CHECK(ativo IN (0, 1))
+    );`);
+    const colunas = db.prepare('PRAGMA table_info(agendamentos)').all();
+    if (!colunas.some(c => c.name === 'servico_id')) {
+      const config = JSON.parse(db.prepare('SELECT dados FROM configuracao_agenda WHERE id = 1').get().dados);
+      for (const [nome, duracao] of Object.entries(servicosIniciais)) {
+        db.prepare('INSERT INTO servicos(nome, nome_chave, duracao_minutos) VALUES (?, ?, ?)')
+          .run(nome, chaveNome(nome), config.duracoes?.[nome] ?? duracao);
+      }
+      db.exec('ALTER TABLE agendamentos ADD COLUMN servico_id INTEGER REFERENCES servicos(id) ON DELETE RESTRICT');
+      db.exec('ALTER TABLE agendamentos ADD COLUMN preco_centavos INTEGER');
+      for (const a of db.prepare('SELECT DISTINCT servico FROM agendamentos').all()) {
+        // Preserva também eventuais nomes históricos fora da lista inicial.
+        if (!db.prepare('SELECT id FROM servicos WHERE nome_chave = ?').get(chaveNome(a.servico))) {
+          db.prepare('INSERT INTO servicos(nome, nome_chave, duracao_minutos, ativo) VALUES (?, ?, 60, 0)')
+            .run(a.servico, chaveNome(a.servico));
+        }
+        const s = db.prepare('SELECT id FROM servicos WHERE nome_chave = ?').get(chaveNome(a.servico));
+        db.prepare('UPDATE agendamentos SET servico_id = ? WHERE servico = ?').run(s.id, a.servico);
+      }
+      delete config.duracoes;
+      db.prepare('UPDATE configuracao_agenda SET dados = ? WHERE id = 1').run(JSON.stringify(config));
+    }
+    if (db.prepare('PRAGMA foreign_key_check').all().length) throw new Error('Migração não preservou os relacionamentos.');
+  });
   return db;
 }
 
@@ -135,6 +168,8 @@ export function consultarEstado(db) {
       a.servico,
       a.status,
       a.duracao_minutos,
+      a.servico_id,
+      a.preco_centavos,
       p.nome AS pet_nome,
       c.nome AS cliente_nome
     FROM agendamentos a
@@ -146,6 +181,7 @@ export function consultarEstado(db) {
   return {
     clientes,
     agendamentos,
+    servicos: listarServicos(db),
     configuracao_agenda: lerConfiguracao(db)
   };
 }

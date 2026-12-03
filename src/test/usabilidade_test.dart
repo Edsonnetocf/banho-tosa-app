@@ -157,11 +157,11 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
-    'configuração protege duração alterada e salva sem aviso de descarte',
+    'configuração protege dias alterados e salva sem aviso de descarte',
     (tester) async {
       await c.abrir(tester);
       await abrirConfiguracao(tester);
-      await tester.enterText(find.byKey(const ValueKey('duracao_Banho')), '75');
+      await tocar(tester, find.widgetWithText(FilterChip, 'Qui'));
       await tester.pumpAndSettle();
       await voltar(tester);
       expect(find.text('Descartar alterações?'), findsOneWidget);
@@ -169,7 +169,7 @@ void main() {
       await tocar(tester, find.text('Salvar configurações'));
       expect(find.byType(ConfiguracaoAgendaScreen), findsNothing);
       expect(find.text('Descartar alterações?'), findsNothing);
-      expect(c.repo.configuracaoAgenda.duracoes['Banho'], 75);
+      expect(c.repo.configuracaoAgenda.diasSemana.contains(4), isFalse);
       expect(c.gravacoes.single.method, 'PUT');
       await tester.pumpWidget(const SizedBox());
     },

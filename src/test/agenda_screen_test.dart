@@ -1,4 +1,5 @@
 import 'package:petshop_app/models/configuracao_agenda.dart';
+import 'package:petshop_app/models/servico.dart';
 
 import 'dart:convert';
 import 'dart:io';
@@ -33,10 +34,12 @@ class CenarioAgenda {
   bool avisarDuplicidadePet = false;
   bool adicionarPetConcorrente = false;
   Map<String, Object?> config = const ConfiguracaoAgenda().toMap();
+  final servicos = Servico.doCacheAntigo(null).map((s) => s.toMap()).toList();
   Map<String, Object?> estado() => {
     'clientes': clientes,
     'agendamentos': agendamentos,
     'configuracao_agenda': config,
+    'servicos': servicos,
   };
   final gravacoes = <http.Request>[];
   late final AppRepository repo;
@@ -73,6 +76,7 @@ class CenarioAgenda {
       'pet_nome': 'Luna',
       'cliente_nome': 'Ana Maria',
       'servico': 'Tosa',
+      'servico_id': 2,
       'data_hora': '2030-05-20T16:00:00.000',
     },
     {
@@ -81,6 +85,7 @@ class CenarioAgenda {
       'pet_nome': 'Rex',
       'cliente_nome': 'Ana Maria',
       'servico': 'Banho',
+      'servico_id': 1,
       'data_hora': '2030-05-20T09:00:00.000',
     },
     {
@@ -89,6 +94,7 @@ class CenarioAgenda {
       'pet_nome': 'Rex',
       'cliente_nome': 'Ana Maria',
       'servico': 'Banho e Tosa',
+      'servico_id': 3,
       'data_hora': '2030-05-21T10:00:00.000',
     },
     {
@@ -97,6 +103,7 @@ class CenarioAgenda {
       'pet_nome': 'Luna',
       'cliente_nome': 'Ana Maria',
       'servico': 'Banho',
+      'servico_id': 1,
       'data_hora': '2030-05-19T08:00:00.000',
     },
   ];
@@ -111,6 +118,27 @@ class CenarioAgenda {
           if (!conectado) throw http.ClientException('Sem rede');
           if (r.method != 'GET') {
             gravacoes.add(r);
+            if (r.url.path.contains('/servicos')) {
+              final dados = Map<String, Object?>.from(
+                jsonDecode(r.body) as Map,
+              );
+              if (r.method == 'POST') {
+                servicos.add({
+                  ...dados,
+                  'id': servicos.length + 1,
+                  'ativo': true,
+                });
+              } else {
+                final id = int.parse(
+                  r.url.pathSegments[r.method == 'PATCH'
+                      ? r.url.pathSegments.length - 2
+                      : r.url.pathSegments.length - 1],
+                );
+                final s = servicos.firstWhere((s) => s['id'] == id);
+                s.addAll(dados);
+              }
+              return json(estado(), r.method == 'POST' ? 201 : 200);
+            }
             if (r.method == 'PATCH') {
               if (falharStatus) {
                 return json({
@@ -179,7 +207,15 @@ class CenarioAgenda {
                     anterior != null && anterior['servico'] == dados['servico']
                     ? (anterior['duracao_minutos'] ??
                           (dados['servico'] == 'Banho e Tosa' ? 120 : 60))
-                    : (config['duracoes'] as Map)[dados['servico']],
+                    : servicos.firstWhere(
+                        (s) => s['id'] == dados['servico_id'],
+                      )['duracao_minutos'],
+                'preco_centavos':
+                    anterior != null && anterior['servico'] == dados['servico']
+                    ? anterior['preco_centavos']
+                    : servicos.firstWhere(
+                        (s) => s['id'] == dados['servico_id'],
+                      )['preco_centavos'],
                 'pet_nome': petId == 1 ? 'Rex' : 'Luna',
                 'cliente_nome': 'Ana Maria',
               });

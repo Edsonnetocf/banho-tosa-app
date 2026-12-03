@@ -8,6 +8,8 @@ import '../data/app_scope.dart';
 import '../data/api_client.dart';
 import '../models/agendamento.dart';
 import '../models/cliente.dart';
+import '../models/servico.dart';
+import '../utils/preco.dart';
 
 class NovoAgendamentoScreen extends StatefulWidget {
   final Agendamento? agendamento;
@@ -35,13 +37,23 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
   bool _tentouSalvar = false;
 
   int? _petSelecionado;
-  String _servico = 'Banho';
+  int? _servicoId;
+  Servico? get _servico {
+    final repo = AppScope.read(context);
+    final atual = repo.servicos.where((s) => s.id == _servicoId).firstOrNull;
+    if (atual != null) return atual;
+    final anterior = widget.agendamento;
+    return anterior != null &&
+            repo.servicoDoAgendamento(anterior).id == _servicoId
+        ? repo.servicoDoAgendamento(anterior)
+        : null;
+  }
 
   late DateTime _data;
   late TimeOfDay _horario;
 
   late final Object _dadosIniciais;
-  Object get _dadosAtuais => (_petSelecionado, _servico, _dataHora);
+  Object get _dadosAtuais => (_petSelecionado, _servicoId, _dataHora);
 
   bool get _editando => widget.agendamento != null;
 
@@ -52,7 +64,10 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
     final agendamento = widget.agendamento;
 
     _petSelecionado = agendamento?.petId;
-    _servico = agendamento?.servico ?? 'Banho';
+    final repo = AppScope.read(context);
+    _servicoId = agendamento != null
+        ? repo.servicoDoAgendamento(agendamento).id
+        : repo.servicos.where((s) => s.ativo).firstOrNull?.id;
 
     final agora = AppScope.read(context).agoraAgendamento;
     final proximo = DateTime(
@@ -113,9 +128,15 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
 
   String? _erroDoHorario(DateTime data) {
     final repo = AppScope.read(context);
+    if (_servico == null) {
+      return 'Cadastre ou ative um serviço no menu Serviços.';
+    }
+    if (!_servico!.ativo && !mantemServico(_servico!, widget.agendamento)) {
+      return 'Selecione um serviço ativo.';
+    }
     return erroHorarioAgenda(
       inicio: data,
-      servico: _servico,
+      servico: _servico!,
       config: repo.configuracaoAgenda,
       agendamentos: repo.agendamentos,
       agora: repo.agoraAgendamento,
@@ -125,9 +146,10 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
 
   List<DateTime> _horariosDisponiveis() {
     final repo = AppScope.read(context);
+    if (_servico == null) return [];
     return horariosDisponiveis(
       dia: _data,
-      servico: _servico,
+      servico: _servico!,
       config: repo.configuracaoAgenda,
       agendamentos: repo.agendamentos,
       agora: repo.agoraAgendamento,
@@ -182,7 +204,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
 
   // Cria ou atualiza um agendamento pela API.
   Future<void> _salvar() async {
-    if (_petSelecionado == null || _salvando) return;
+    if (_petSelecionado == null || _servico == null || _salvando) return;
     setState(() {
       _tentouSalvar = true;
       _validarHorario();
@@ -204,7 +226,10 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
         id: widget.agendamento?.id,
         petId: _petSelecionado!,
         dataHora: dataHora,
-        servico: _servico,
+        servico: mantemServico(_servico!, widget.agendamento)
+            ? widget.agendamento!.servico
+            : _servico!.nome,
+        servicoId: _servico!.id,
       );
 
       if (!mounted) return;
@@ -253,6 +278,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textoAmpliado = MediaQuery.textScalerOf(context).scale(16) > 22;
     final opcoesPets = <DropdownMenuItem<int>>[
       for (final cliente in _clientes)
         for (final pet in cliente.pets)
@@ -261,6 +287,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
               value: pet.id,
               child: Text(
                 '${pet.nome} (${cliente.nome})',
+                maxLines: textoAmpliado ? 3 : 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -272,11 +299,20 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
         '${_data.year}';
 
     final repo = AppScope.of(context);
-    final duracao = duracaoAgendamento(
-      repo.configuracaoAgenda,
-      _servico,
-      widget.agendamento,
-    );
+    final opcoesServicos = repo.servicos.where((s) => s.ativo).toList();
+    final anterior = widget.agendamento;
+    if (anterior != null &&
+        !opcoesServicos.any(
+          (s) => s.id == repo.servicoDoAgendamento(anterior).id,
+        )) {
+      opcoesServicos.add(repo.servicoDoAgendamento(anterior));
+    }
+    final duracao = _servico == null
+        ? 0
+        : duracaoAgendamento(_servico!, anterior);
+    final preco = _servico == null
+        ? null
+        : precoAgendamento(_servico!, anterior);
     final horarioAtual = horarioComponente(_dataHora);
     final opcoesHorario = _horariosDisponiveis();
     if (_erroDoHorario(_dataHora) == null &&
@@ -311,6 +347,7 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                         ),
                       ),
                     DropdownButtonFormField<int>(
+                      isDense: !textoAmpliado,
                       initialValue: _petSelecionado,
                       isExpanded: true,
                       decoration: const InputDecoration(
@@ -326,34 +363,58 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<String>(
-                      initialValue: _servico,
+                      isDense: !textoAmpliado,
+                      key: ValueKey(
+                        'servico_${_servicoId}_${opcoesServicos.map((s) => s.id).join(',')}',
+                      ),
+                      initialValue:
+                          opcoesServicos.any((s) => s.id == _servicoId)
+                          ? _servicoId?.toString()
+                          : null,
                       isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Serviço',
                         border: OutlineInputBorder(),
                       ),
-                      items: ['Banho', 'Tosa', 'Banho e Tosa']
+                      items: opcoesServicos
                           .map(
                             (servico) => DropdownMenuItem(
-                              value: servico,
+                              value: servico.id.toString(),
                               child: Text(
-                                servico,
-                                maxLines: 1,
+                                '${mantemServico(servico, anterior) ? anterior!.servico : servico.nome}${servico.ativo ? '' : ' (inativo)'}',
+                                maxLines: textoAmpliado ? 3 : 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           )
                           .toList(),
-                      onChanged: (valor) {
-                        if (valor != null) {
-                          setState(() {
-                            _servico = valor;
-                            _ajustarHorario();
-                            if (_tentouSalvar) _validarHorario();
-                          });
-                        }
-                      },
+                      onChanged: _salvando || opcoesServicos.isEmpty
+                          ? null
+                          : (valor) {
+                              if (valor != null) {
+                                setState(() {
+                                  _servicoId = int.parse(valor);
+                                  _ajustarHorario();
+                                  if (_tentouSalvar) _validarHorario();
+                                });
+                              }
+                            },
                     ),
+                    if (opcoesServicos.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Nenhum serviço ativo. Cadastre ou ative um serviço no menu Serviços.',
+                        ),
+                      ),
+                    if (preco != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'Preço previsto: ${formatarPreco(preco)}',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ),
                     const SizedBox(height: 16),
                     Wrap(
                       alignment: WrapAlignment.spaceBetween,
@@ -373,8 +434,9 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                     ),
                     const SizedBox(height: 16),
                     DropdownButtonFormField<DateTime>(
+                      isDense: !textoAmpliado,
                       key: ValueKey(
-                        'horarios_${_data.year}-${_data.month}-${_data.day}_${_servico}_${_horario.hour}:${_horario.minute}',
+                        'horarios_${_data.year}-${_data.month}-${_data.day}_${_servicoId}_${duracao}_${_horario.hour}:${_horario.minute}',
                       ),
                       initialValue: opcoesHorario.contains(horarioAtual)
                           ? horarioAtual
@@ -394,7 +456,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                           DropdownMenuItem(
                             value: horario,
                             child: Text(
-                              '${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute)} – ${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute + duracao)}',
+                              '${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute)} –${textoAmpliado ? '\n' : ' '}${ConfiguracaoAgenda.hora(horario.hour * 60 + horario.minute + duracao)}',
+                              maxLines: textoAmpliado ? 2 : 1,
                             ),
                           ),
                       ],
@@ -421,7 +484,9 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                       motivo: _salvando
                           ? 'Aguarde a operação em andamento.'
                           : motivoGravacaoIndisponivel(repo) ??
-                                (_petSelecionado == null
+                                (_servico == null
+                                    ? 'Cadastre ou ative um serviço antes de agendar.'
+                                    : _petSelecionado == null
                                     ? 'Selecione um cliente e pet antes de confirmar o agendamento.'
                                     : null),
                       onAtualizar: repo.offline && !repo.ocupado
@@ -431,7 +496,8 @@ class _NovoAgendamentoScreenState extends State<NovoAgendamentoScreen> {
                         onPressed:
                             _salvando ||
                                 !AppScope.of(context).podeGravar ||
-                                _petSelecionado == null
+                                _petSelecionado == null ||
+                                _servico == null
                             ? null
                             : _salvar,
                         child: _salvando

@@ -1,3 +1,4 @@
+import 'package:petshop_app/models/servico.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:petshop_app/models/agendamento.dart';
 import 'package:petshop_app/models/cliente.dart';
@@ -54,7 +55,11 @@ void main() {
     Agendamento? anterior,
   }) => erroHorarioAgenda(
     inicio: DateTime(2030, 5, 20, hora, minuto),
-    servico: servico,
+    servico: Servico(
+      id: servico == 'Banho e Tosa' ? 3 : 1,
+      nome: servico,
+      duracaoMinutos: servico == 'Banho e Tosa' ? 120 : 60,
+    ),
     config: config,
     agendamentos: agenda ?? [reservado],
     agora: agora,
@@ -88,7 +93,7 @@ void main() {
   test('sugestões consideram dia, relógio, término e todos os intervalos', () {
     final horarios = horariosDisponiveis(
       dia: agora,
-      servico: 'Banho',
+      servico: const Servico(id: 1, nome: 'Banho', duracaoMinutos: 60),
       config: config,
       agendamentos: [reservado],
       agora: DateTime(2030, 5, 20, 10, 0, 30),
@@ -98,7 +103,7 @@ void main() {
     expect(
       horariosDisponiveis(
         dia: DateTime(2030, 5, 19),
-        servico: 'Banho',
+        servico: const Servico(id: 1, nome: 'Banho', duracaoMinutos: 60),
         config: config,
         agendamentos: [],
         agora: DateTime(2026),
@@ -108,7 +113,7 @@ void main() {
     expect(
       horariosDisponiveis(
         dia: agora,
-        servico: 'Banho',
+        servico: const Servico(id: 1, nome: 'Banho', duracaoMinutos: 60),
         config: config,
         agendamentos: [],
         agora: DateTime(2030, 5, 20, 17, 0, 1),
@@ -116,19 +121,17 @@ void main() {
       isEmpty,
     );
   });
-  test('configuração nova não muda duração previamente registrada', () {
-    const nova = ConfiguracaoAgenda(
-      duracoes: {'Banho': 90, 'Tosa': 60, 'Banho e Tosa': 180},
-    );
-    expect(duracaoAgendamento(nova, 'Banho e Tosa', reservado), 120);
-    expect(duracaoAgendamento(nova, 'Banho', null), 90);
-    expect(ConfiguracaoAgenda.fromMap(nova.toMap()).duracoes, nova.duracoes);
+  test('catálogo novo não muda duração previamente registrada', () {
+    const banhoTosa = Servico(id: 3, nome: 'Banho e Tosa', duracaoMinutos: 180);
+    const banho = Servico(id: 1, nome: 'Banho', duracaoMinutos: 90);
+    expect(duracaoAgendamento(banhoTosa, reservado), 120);
+    expect(duracaoAgendamento(banho, null), 90);
     expect(const ConfiguracaoAgenda(diasSemana: []).validar(), isNotNull);
     expect(
       const ConfiguracaoAgenda(abertura: 1080, fechamento: 480).validar(),
       isNotNull,
     );
-    expect(const ConfiguracaoAgenda(fechamento: 540).validar(), isNotNull);
+    expect(const ConfiguracaoAgenda(fechamento: 540).validar(), isNull);
   });
   test(
     'cache antigo recebe status e duração padrão sem apagar os registros',

@@ -72,11 +72,10 @@ describe('Melhorias da agenda e cadastro', { concurrency: false }, () => {
     assert.equal((await req('POST', '/agendamentos', { ...agenda('09:00'), data_hora: '2030-05-19T09:00' })).status, 400);
     assert.equal((await req('POST', '/agendamentos', agenda('17:00'))).status, 201);
   });
-  test('configuração compartilhada muda novas durações e preserva as existentes', async () => {
+  test('catálogo muda novas durações e preserva as existentes', async () => {
     const a = await req('POST', '/agendamentos', agenda('09:00'));
-    const config = { ...configuracaoPadrao, duracoes: { ...configuracaoPadrao.duracoes, Banho: 90 } };
-    const r = await req('PUT', '/configuracao-agenda', config);
-    assert.equal(r.status, 200); assert.deepEqual(r.body.configuracao_agenda, config);
+    const r = await req('PUT', '/servicos/1', { nome: 'Banho', duracao_minutos: 90, preco_centavos: null });
+    assert.equal(r.status, 200); assert.equal(r.body.servicos[0].duracao_minutos, 90);
     assert.equal(r.body.agendamentos[0].duracao_minutos, 60);
     const edicao = await req('PUT', a.location.replace('/api', ''), agenda('09:00'));
     assert.equal(edicao.body.agendamentos[0].duracao_minutos, 60);

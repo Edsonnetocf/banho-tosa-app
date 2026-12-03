@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../widgets/confirmar_saida.dart';
 import '../widgets/acao_com_aviso.dart';
@@ -17,18 +16,12 @@ class _ConfiguracaoAgendaScreenState extends State<ConfiguracaoAgendaScreen> {
   final _form = GlobalKey<FormState>();
   late Set<int> _dias;
   late int _abertura, _fechamento;
-  late Map<String, TextEditingController> _duracoes;
   late final Object _dadosIniciais;
   Object get _dadosAtuais => (
     (_dias.toList()..sort()).join(','),
     _abertura,
     _fechamento,
-    _duracoes.entries.map((e) => '${e.key}:${e.value.text}').join('|'),
   );
-  void _conferirAlteracoes() {
-    if (mounted) setState(() {});
-  }
-
   bool _salvando = false;
   String? _erro;
   @override
@@ -38,22 +31,7 @@ class _ConfiguracaoAgendaScreenState extends State<ConfiguracaoAgendaScreen> {
     _dias = config.diasSemana.toSet();
     _abertura = config.abertura;
     _fechamento = config.fechamento;
-    _duracoes = {
-      for (final s in config.duracoes.entries)
-        s.key: TextEditingController(text: '${s.value}'),
-    };
     _dadosIniciais = _dadosAtuais;
-    for (final campo in _duracoes.values) {
-      campo.addListener(_conferirAlteracoes);
-    }
-  }
-
-  @override
-  void dispose() {
-    for (final controller in _duracoes.values) {
-      controller.dispose();
-    }
-    super.dispose();
   }
 
   Future<void> _hora(bool abertura) async {
@@ -79,9 +57,6 @@ class _ConfiguracaoAgendaScreenState extends State<ConfiguracaoAgendaScreen> {
       diasSemana: _dias.toList()..sort(),
       abertura: _abertura,
       fechamento: _fechamento,
-      duracoes: {
-        for (final s in _duracoes.entries) s.key: int.parse(s.value.text),
-      },
     );
     final erro = config.validar();
     if (erro != null) {
@@ -171,37 +146,8 @@ class _ConfiguracaoAgendaScreenState extends State<ConfiguracaoAgendaScreen> {
                   child: Text(ConfiguracaoAgenda.hora(_fechamento)),
                 ),
               ),
-              const Divider(height: 32),
-              Text(
-                'Duração dos serviços',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              for (final s in _duracoes.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TextFormField(
-                    key: ValueKey('duracao_${s.key}'),
-                    controller: s.value,
-                    enabled: habilitado,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(
-                      labelText: s.key,
-                      suffixText: 'min',
-                      border: const OutlineInputBorder(),
-                    ),
-                    validator: (v) {
-                      final n = int.tryParse(v ?? '');
-                      return n == null || n < 5 || n > 480
-                          ? 'Informe de 5 a 480 minutos.'
-                          : null;
-                    },
-                  ),
-                ),
-              const Text(
-                'As alterações de duração valem para novos agendamentos e para trocas de serviço. Os demais mantêm a duração registrada.',
-              ),
+              const SizedBox(height: 16),
+              const Text('Durações e preços são editados no menu Serviços.'),
               if (_erro != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),

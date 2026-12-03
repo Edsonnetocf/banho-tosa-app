@@ -209,13 +209,25 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
-    'configuração salva modifica sugestões e mantém duração do atendimento existente',
+    'catálogo salvo modifica sugestões e mantém duração do atendimento existente',
     (tester) async {
       await c.abrir(tester);
-      await configuracao(tester);
-      await tester.enterText(find.byKey(const ValueKey('duracao_Banho')), '90');
-      await tocar(tester, find.text('Salvar configurações'));
-      expect(c.repo.configuracaoAgenda.duracoes['Banho'], 90);
+      await tocar(tester, find.byTooltip('Mais opções'));
+      await tocar(tester, find.text('Serviços'));
+      await tocar(
+        tester,
+        find.descendant(
+          of: find.byKey(const ValueKey('servico_1')),
+          matching: find.text('Editar'),
+        ),
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('duracao_servico')),
+        '90',
+      );
+      await tocar(tester, find.text('Salvar serviço'));
+      expect(c.repo.servicos.first.duracaoMinutos, 90);
+      await tocar(tester, find.byType(BackButton));
       expect(
         c.repo.agendamentos.firstWhere((a) => a.id == 1).duracaoMinutos,
         60,

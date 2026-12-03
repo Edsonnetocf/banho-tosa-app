@@ -4,12 +4,12 @@ export const configuracaoPadrao = {
   dias_semana: [1, 2, 3, 4, 5, 6],
   abertura: '08:00',
   fechamento: '18:00',
-  duracoes: { Banho: 60, Tosa: 60, 'Banho e Tosa': 120 },
 };
 export const statusAgendamento = ['agendado', 'em_atendimento', 'concluido', 'cancelado'];
 const minutos = texto => Number(texto.slice(0, 2)) * 60 + Number(texto.slice(3));
 export function lerConfiguracao(db) {
-  return JSON.parse(db.prepare('SELECT dados FROM configuracao_agenda WHERE id = 1').get().dados);
+  const { duracoes, ...config } = JSON.parse(db.prepare('SELECT dados FROM configuracao_agenda WHERE id = 1').get().dados);
+  return config;
 }
 export function validarConfiguracao(dados) {
   const hora = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -21,15 +21,9 @@ export function validarConfiguracao(dados) {
       minutos(dados.abertura) >= minutos(dados.fechamento)) {
     throw new ErroHttp(400, 'Informe dias de funcionamento e horários válidos de abertura e fechamento.');
   }
-  const janela = minutos(dados.fechamento) - minutos(dados.abertura);
-  if (!dados.duracoes || !Object.keys(configuracaoPadrao.duracoes).every(s =>
-    Number.isInteger(dados.duracoes[s]) && dados.duracoes[s] >= 5 &&
-    dados.duracoes[s] <= 480 && dados.duracoes[s] <= janela)) {
-    throw new ErroHttp(400, 'Cada serviço deve durar entre 5 e 480 minutos e caber no período de funcionamento.');
-  }
+  if (dados.duracoes !== undefined) throw new ErroHttp(400, 'Edite a duração dos serviços no menu Serviços.');
   return { dias_semana: [...dados.dias_semana].sort((a, b) => a - b),
-    abertura: dados.abertura, fechamento: dados.fechamento,
-    duracoes: Object.fromEntries(Object.keys(configuracaoPadrao.duracoes).map(s => [s, dados.duracoes[s]])) };
+    abertura: dados.abertura, fechamento: dados.fechamento };
 }
 
 // Intervalos são [início, fim): outro atendimento pode começar na hora de término.

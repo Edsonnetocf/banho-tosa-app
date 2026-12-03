@@ -1,4 +1,4 @@
-import { configuracaoPadrao } from './agenda.js';
+import { servicosIniciais } from './servicos.js';
 // Importação única por instalação. Todo o lote e o recibo são atômicos.
 export function registrarImportacao(app, db, ferramentas) {
   const { ErroHttp, validarObjeto, validarCliente, validarPet, validarAgendamento,
@@ -45,8 +45,11 @@ export function registrarImportacao(app, db, ferramentas) {
         if (db.prepare('SELECT id FROM agendamentos WHERE data_hora = ?').get(valido.data_hora)) {
           throw new ErroHttp(409, `Importação cancelada: horário ocupado em ${valido.data_hora}. Nenhum registro foi importado.`);
         }
-        db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos) VALUES (?, ?, ?, ?)')
-          .run(valido.pet_id, valido.data_hora, valido.servico, configuracaoPadrao.duracoes[valido.servico]);
+        // O legado da Etapa 4 não tem preço; não atribui os valores atuais do catálogo.
+        const indice = Object.keys(servicosIniciais).indexOf(valido.servico);
+        if (indice < 0) throw new ErroHttp(400, 'Serviço legado inválido.');
+        db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos, servico_id) VALUES (?, ?, ?, ?, ?)')
+          .run(valido.pet_id, valido.data_hora, valido.servico, servicosIniciais[valido.servico], indice + 1);
       }
       const contagem = Object.fromEntries(['clientes', 'pets', 'agendamentos'].map(t => [t, dados[t].length]));
       db.prepare('INSERT INTO importacoes(origem, resultado) VALUES (?, ?)')

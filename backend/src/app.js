@@ -2,6 +2,7 @@ import { ErroHttp } from './erros.js';
 import { lerConfiguracao, validarConfiguracao, conferirIntervalo, statusAgendamento } from './agenda.js';
 import { registrarImportacao } from "./importacao.js";
 import express from "express";
+import { listarServicos, validarServico, conferirDuracao, resolverServico } from './servicos.js';
 import { limparEspacos, erroNomeCliente, erroNomePet, erroTelefone, erroRaca,
   formatarTelefone, chaveNome, horarioComercial } from "./validacoes.js";
 
@@ -146,11 +147,9 @@ function validarAgendamento(corpo) {
 
   const petId = validarIdentificador(dados.pet_id);
 
-  const servico = validarOpcao(
-    dados.servico,
-    "Serviço",
-    ["Banho", "Tosa", "Banho e Tosa"]
-  );
+  const servicoId = dados.servico_id == null ? null : validarIdentificador(dados.servico_id);
+  const servico = dados.servico === undefined && servicoId !== null ? null
+    : validarTexto(dados.servico, 'Serviço');
 
   const dataHoraInformada = validarTexto(
     dados.data_hora,
@@ -192,6 +191,7 @@ function validarAgendamento(corpo) {
     pet_id: petId,
     data_hora: `${minuto}:00.000`,
     servico,
+    servico_id: servicoId,
   };
 }
 
@@ -204,16 +204,20 @@ function gravarAgendamento(db, dados, agendamentoId = null) {
     if (!db.prepare('SELECT id FROM pets WHERE id = ?').get(dados.pet_id)) {
       throw new ErroHttp(404, 'Pet não encontrado.');
     }
-    const mudou = !anterior || anterior.data_hora !== dados.data_hora || anterior.servico !== dados.servico;
-    const duracao = anterior?.servico === dados.servico ? anterior.duracao_minutos : lerConfiguracao(db).duracoes[dados.servico];
+    const servico = resolverServico(db, dados, anterior);
+    const manteveServico = anterior?.servico_id === servico.id;
+    const nome = manteveServico ? anterior.servico : servico.nome;
+    const duracao = manteveServico ? anterior.duracao_minutos : servico.duracao_minutos;
+    const preco = manteveServico ? anterior.preco_centavos : servico.preco_centavos;
+    const mudou = !anterior || anterior.data_hora !== dados.data_hora || !manteveServico;
     if (mudou) conferirIntervalo(db, { ...dados, duracao_minutos: duracao, status: anterior?.status ?? 'agendado' }, agendamentoId ?? -1);
     if (anterior) {
-      db.prepare('UPDATE agendamentos SET pet_id = ?, data_hora = ?, servico = ?, duracao_minutos = ? WHERE id = ?')
-        .run(dados.pet_id, dados.data_hora, dados.servico, duracao, agendamentoId);
+      db.prepare('UPDATE agendamentos SET pet_id = ?, data_hora = ?, servico = ?, duracao_minutos = ?, servico_id = ?, preco_centavos = ? WHERE id = ?')
+        .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco, agendamentoId);
       return agendamentoId;
     }
-    return Number(db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos) VALUES (?, ?, ?, ?)')
-      .run(dados.pet_id, dados.data_hora, dados.servico, duracao).lastInsertRowid);
+    return Number(db.prepare('INSERT INTO agendamentos(pet_id, data_hora, servico, duracao_minutos, servico_id, preco_centavos) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(dados.pet_id, dados.data_hora, nome, duracao, servico.id, preco).lastInsertRowid);
   });
 }
 
@@ -261,7 +265,42 @@ export function criarApp(db, { agora = () => new Date(), fusoHorario = 'America/
 
   app.put('/api/configuracao-agenda', (req, res) => {
     const config = validarConfiguracao(req.body);
-    executarTransacao(db, () => db.prepare('UPDATE configuracao_agenda SET dados = ? WHERE id = 1').run(JSON.stringify(config)));
+    executarTransacao(db, () => {
+      for (const s of listarServicos(db).filter(s => s.ativo)) conferirDuracao(s.duracao_minutos, config);
+      db.prepare('UPDATE configuracao_agenda SET dados = ? WHERE id = 1').run(JSON.stringify(config));
+    });
+    res.json(consultarEstado(db));
+  });
+
+  app.get('/api/servicos', (req, res) => res.json(listarServicos(db)));
+  app.post('/api/servicos', (req, res) => {
+    const id = executarTransacao(db, () => {
+      const s = validarServico(db, req.body, lerConfiguracao(db));
+      return Number(db.prepare('INSERT INTO servicos(nome, nome_chave, duracao_minutos, preco_centavos) VALUES (?, ?, ?, ?)')
+        .run(s.nome, s.nome_chave, s.duracao_minutos, s.preco_centavos).lastInsertRowid);
+    });
+    res.status(201).location(`/api/servicos/${id}`).json(consultarEstado(db));
+  });
+  app.put('/api/servicos/:id', (req, res) => {
+    const id = validarIdentificador(req.params.id);
+    executarTransacao(db, () => {
+      if (!db.prepare('SELECT id FROM servicos WHERE id = ?').get(id)) throw new ErroHttp(404, 'Serviço não encontrado.');
+      const s = validarServico(db, req.body, lerConfiguracao(db), id);
+      db.prepare('UPDATE servicos SET nome = ?, nome_chave = ?, duracao_minutos = ?, preco_centavos = ? WHERE id = ?')
+        .run(s.nome, s.nome_chave, s.duracao_minutos, s.preco_centavos, id);
+    });
+    res.json(consultarEstado(db));
+  });
+  app.patch('/api/servicos/:id/ativo', (req, res) => {
+    const id = validarIdentificador(req.params.id);
+    const dados = validarObjeto(req.body, 'Serviço');
+    if (typeof dados.ativo !== 'boolean') throw new ErroHttp(400, 'Informe ativo como verdadeiro ou falso.');
+    executarTransacao(db, () => {
+      const s = db.prepare('SELECT * FROM servicos WHERE id = ?').get(id);
+      if (!s) throw new ErroHttp(404, 'Serviço não encontrado.');
+      if (dados.ativo) conferirDuracao(s.duracao_minutos, lerConfiguracao(db));
+      db.prepare('UPDATE servicos SET ativo = ? WHERE id = ?').run(Number(dados.ativo), id);
+    });
     res.json(consultarEstado(db));
   });
 
